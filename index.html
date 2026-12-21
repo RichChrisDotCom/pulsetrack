@@ -1,0 +1,3153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PulseTrack — PulseChain Wallet Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg0:#03070c;--bg1:#07101a;--bg2:#0b1823;--bg3:#10202e;--bg4:#162b3d;
+  --border:#1a3550;--border2:#254d6e;
+  --green:#00ff88;--green-dim:#00b86a;--green-glow:rgba(0,255,136,.14);
+  --blue:#00aaff;--blue-dim:#006db3;--blue-glow:rgba(0,170,255,.12);
+  --red:#ff3055;--red-dim:#b32240;--red-glow:rgba(255,48,85,.12);
+  --orange:#ff8800;--yellow:#ffd700;--purple:#a050ff;--teal:#00e5d4;
+  --text:#c5dae8;--text2:#6e90a8;--text3:#3d5568;
+  --pulse:#ff2070;--pulse2:#ff6020;
+  --font-mono:'JetBrains Mono',monospace;--font-hud:'Orbitron',sans-serif;
+  --sidebar:265px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:var(--bg0);color:var(--text);font-family:var(--font-mono);font-size:13px;overflow:hidden}
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.06) 2px,rgba(0,0,0,.06) 4px);pointer-events:none;z-index:9999}
+
+/* ── GRID ── */
+#app{display:grid;grid-template-rows:48px 1fr;grid-template-columns:var(--sidebar) 1fr;height:100vh}
+
+/* ── HEADER ── */
+header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--bg1);border-bottom:1px solid var(--border);z-index:200}
+.logo{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.logo svg{width:28px;height:28px}
+.logo-text{font-family:var(--font-hud);font-size:13px;font-weight:800;letter-spacing:2px;background:linear-gradient(120deg,var(--pulse),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.logo-sub{font-size:8px;color:var(--text3);letter-spacing:3px;line-height:1}
+.nav{display:flex;gap:2px;padding:0 12px}
+.nav-btn{padding:5px 14px;font-family:var(--font-hud);font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--text3);cursor:pointer;border-radius:3px;border:1px solid transparent;transition:all .15s;white-space:nowrap}
+.nav-btn:hover{color:var(--text2);background:var(--bg3)}
+.nav-btn.active{color:var(--blue);background:var(--blue-glow);border-color:var(--border2)}
+.nav-badge{display:inline-block;background:var(--red);color:#fff;font-size:8px;padding:0 4px;border-radius:8px;margin-left:4px;vertical-align:top;min-width:14px;text-align:center;line-height:14px}
+.hdr-spacer{flex:1}
+.price-pill{display:flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--border);border-radius:3px;font-size:10px;background:var(--bg2)}
+.price-val{color:var(--green);font-weight:600}
+.price-chg{font-size:9px}
+.price-chg.up{color:var(--green)}
+.price-chg.dn{color:var(--red)}
+.status-bar{display:flex;align-items:center;gap:14px}
+.si{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--text2)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--text3);flex-shrink:0}
+.dot.g{background:var(--green);box-shadow:0 0 6px var(--green);animation:blink 2s infinite}
+.dot.r{background:var(--red)}
+.dot.y{background:var(--yellow)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border:1px solid var(--border2);border-radius:3px;background:var(--bg3);color:var(--text);font-family:var(--font-mono);font-size:10px;cursor:pointer;transition:all .15s;white-space:nowrap;letter-spacing:.3px}
+.btn:hover{border-color:var(--blue);color:var(--blue);background:var(--blue-glow)}
+.btn.green{border-color:var(--green-dim);color:var(--green)}
+.btn.green:hover{background:var(--green-glow);border-color:var(--green)}
+.btn.active{background:var(--green-glow);border-color:var(--green);color:var(--green)}
+.btn.icon-only{padding:5px 8px}
+.btn:disabled{opacity:.35;cursor:not-allowed;pointer-events:none}
+
+/* ── SIDEBAR ── */
+#sidebar{grid-row:2;background:var(--bg1);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.sb-head{padding:10px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.sb-title{font-family:var(--font-hud);font-size:9px;letter-spacing:3px;color:var(--text3);text-transform:uppercase}
+#wallet-list{flex:1;overflow-y:auto;padding:6px}
+#wallet-list::-webkit-scrollbar{width:3px}
+#wallet-list::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ── WALLET CARD ── */
+.wcard{border:1px solid var(--border);border-radius:4px;padding:9px 11px;margin-bottom:5px;cursor:pointer;transition:border-color .15s,background .15s;position:relative;background:var(--bg2)}
+.wcard:hover{border-color:var(--border2);background:var(--bg3)}
+.wcard.active{border-color:var(--blue);background:var(--blue-glow)}
+.wcard.has-act{border-color:var(--green)}
+.wcard.has-act::before{content:'';position:absolute;top:7px;right:7px;width:6px;height:6px;background:var(--green);border-radius:50%;box-shadow:0 0 8px var(--green);animation:blink 1.5s infinite}
+.wcard.err{border-color:var(--red)}
+.wcard-name{font-size:11px;font-weight:600;color:var(--text);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:14px}
+.wcard-name input{background:transparent;border:none;border-bottom:1px solid var(--blue);color:var(--text);font-family:var(--font-mono);font-size:11px;font-weight:600;outline:none;width:100%}
+.wcard-addr{font-size:9px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wcard-foot{display:flex;align-items:center;justify-content:space-between;margin-top:5px}
+.wcard-bal{font-size:10px;color:var(--blue);font-weight:500}
+.wcard-meta{display:flex;align-items:center;gap:5px}
+.wcard-txc{font-size:9px;color:var(--text3)}
+.tag-pill{font-size:8px;padding:1px 5px;border-radius:8px;font-weight:600}
+.wcard-btns{position:absolute;top:7px;right:7px;display:none;gap:2px;z-index:1}
+.wcard:hover .wcard-btns{display:flex}
+.wcard.has-act .wcard-btns{top:18px}
+.ibtn{width:17px;height:17px;border:1px solid var(--border2);border-radius:2px;background:var(--bg3);color:var(--text3);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:8px;transition:all .1s}
+.ibtn:hover{border-color:var(--red);color:var(--red)}
+.ibtn.copy:hover{border-color:var(--blue);color:var(--blue)}
+.ibtn.edit:hover{border-color:var(--green);color:var(--green)}
+
+/* ── ADD FORM ── */
+#add-form{padding:9px 10px 12px;border-top:1px solid var(--border);display:none;flex-shrink:0}
+#add-form.open{display:block}
+.fl{font-size:9px;color:var(--text3);margin-bottom:3px;letter-spacing:.5px;display:block;text-transform:uppercase}
+input[type=text],input[type=password]{width:100%;background:var(--bg0);border:1px solid var(--border);border-radius:3px;padding:5px 9px;color:var(--text);font-family:var(--font-mono);font-size:10px;outline:none;transition:border-color .15s;margin-bottom:5px}
+input:focus{border-color:var(--blue)}
+input::placeholder{color:var(--text3)}
+select{background:var(--bg0);border:1px solid var(--border);border-radius:3px;padding:5px 8px;color:var(--text);font-family:var(--font-mono);font-size:10px;outline:none;width:100%;margin-bottom:5px}
+select:focus{border-color:var(--blue)}
+.fa{display:flex;gap:5px;margin-top:6px}
+.fa .btn{flex:1;justify-content:center}
+
+/* ── MAIN CONTENT ── */
+#main{grid-row:2;display:flex;flex-direction:column;overflow:hidden;background:var(--bg0);min-width:0}
+
+/* ── VIEW: DASHBOARD ── */
+#v-dash{display:flex;flex-direction:column;height:100%;overflow:hidden}
+#dash-stats{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--border);background:var(--bg1);flex-shrink:0}
+.dstat{padding:9px 14px;border-right:1px solid var(--border)}
+.dstat:last-child{border-right:none}
+.dstat-lbl{font-size:8px;letter-spacing:2px;color:var(--text3);text-transform:uppercase;margin-bottom:3px}
+.dstat-val{font-family:var(--font-hud);font-size:17px;font-weight:600;line-height:1}
+.dstat-val.g{color:var(--green)}
+.dstat-val.b{color:var(--blue)}
+.dstat-val.r{color:var(--red)}
+.dstat-val.y{color:var(--yellow)}
+.dstat-val.p{color:var(--purple)}
+.dstat-sub{font-size:9px;color:var(--text3);margin-top:1px}
+#dash-body{display:flex;flex:1;overflow:hidden;min-height:0}
+#map-wrap{flex:1;position:relative;overflow:hidden;min-width:0}
+#mindmap{display:block;width:100%;height:100%}
+#map-legend{position:absolute;bottom:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap}
+.leg-item{display:flex;align-items:center;gap:4px;font-size:9px;color:var(--text3)}
+.leg-dot{width:8px;height:8px;border-radius:50%}
+#map-tooltip{position:absolute;pointer-events:none;display:none;background:var(--bg2);border:1px solid var(--border2);border-radius:4px;padding:10px 12px;font-size:11px;min-width:180px;box-shadow:0 8px 24px rgba(0,0,0,.6);z-index:100}
+#map-controls{position:absolute;top:10px;right:10px;display:flex;gap:5px}
+#dash-panel{width:300px;flex-shrink:0;border-left:1px solid var(--border);background:var(--bg1);display:flex;flex-direction:column;overflow:hidden}
+.dpanel-hdr{padding:11px 14px;border-bottom:1px solid var(--border);flex-shrink:0}
+.dpanel-title{font-family:var(--font-hud);font-size:9px;letter-spacing:3px;color:var(--text3);text-transform:uppercase;margin-bottom:7px}
+#dash-detail{flex:1;overflow-y:auto;padding:10px}
+#dash-detail::-webkit-scrollbar{width:3px}
+#dash-detail::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ── VIEW: FEED ── */
+#v-feed{display:none;flex-direction:column;height:100%;overflow:hidden}
+.search-row{display:flex;gap:6px;padding:7px 8px;border-bottom:1px solid var(--border);background:var(--bg1);flex-shrink:0;align-items:center}
+#search-input{flex:1;margin:0}
+.filter-row{display:flex;gap:4px;padding:5px 8px;border-bottom:1px solid var(--border);background:var(--bg1);flex-wrap:wrap;align-items:center;flex-shrink:0}
+.pill{font-size:8px;padding:2px 7px;border-radius:10px;border:1px solid var(--border);color:var(--text3);cursor:pointer;transition:all .1s;letter-spacing:.5px;text-transform:uppercase;user-select:none}
+.pill:hover{color:var(--text2);border-color:var(--border2)}
+.pill.active{border-color:var(--blue);color:var(--blue);background:var(--blue-glow)}
+.pill.f-buy.active{border-color:var(--green);color:var(--green);background:var(--green-glow)}
+.pill.f-sell.active{border-color:var(--red);color:var(--red);background:var(--red-glow)}
+#activity-feed{flex:1;overflow-y:auto;padding:7px;contain:content}
+#activity-feed::-webkit-scrollbar{width:3px}
+#activity-feed::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ── FEED EMPTY ── */
+.feed-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:260px;gap:10px;color:var(--text3);padding:40px}
+.feed-empty-icon{font-size:36px;opacity:.25}
+
+/* ── TX CARD ── */
+.txc{border:1px solid var(--border);border-radius:4px;padding:9px 12px;margin-bottom:4px;background:var(--bg1);transition:border-color .15s,background .15s;display:grid;grid-template-columns:32px 1fr auto;gap:8px;align-items:start;cursor:pointer;contain:layout style}
+.txc:hover{border-color:var(--border2);background:var(--bg2)}
+.txc.new{animation:tx-flash .7s ease}
+.txc.type-buy{border-left:3px solid var(--green)}
+.txc.type-sell{border-left:3px solid var(--red)}
+.txc.type-transfer,.txc.type-send{border-left:3px solid var(--blue)}
+.txc.type-approve{border-left:3px solid var(--yellow)}
+.txc.type-create{border-left:3px solid var(--purple)}
+.txc.type-contract{border-left:3px solid var(--orange)}
+.txc.type-receive{border-left:3px solid var(--teal)}
+.txc.type-failed{border-left:3px solid var(--red);opacity:.5}
+.txc.whale{box-shadow:inset 0 0 0 1px var(--yellow)}
+@keyframes tx-flash{0%{background:rgba(0,255,136,.12);border-color:var(--green)}100%{background:var(--bg1)}}
+.txc-icon{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;background:var(--bg3);border:1px solid var(--border);flex-shrink:0}
+.txc-body{min-width:0}
+.txc-top{display:flex;align-items:center;gap:6px;margin-bottom:2px;flex-wrap:wrap}
+.txc-type{font-size:10px;font-weight:600;font-family:var(--font-hud);letter-spacing:.5px}
+.type-buy .txc-type,.type-receive .txc-type{color:var(--green)}
+.type-sell .txc-type,.type-failed .txc-type{color:var(--red)}
+.type-transfer .txc-type,.type-send .txc-type{color:var(--blue)}
+.type-approve .txc-type{color:var(--yellow)}
+.type-create .txc-type{color:var(--purple)}
+.type-contract .txc-type{color:var(--orange)}
+.txc-wtag{font-size:8px;padding:1px 5px;border-radius:2px;background:var(--bg3);border:1px solid var(--border);color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
+.whale-badge{font-size:8px;padding:1px 5px;border-radius:2px;background:rgba(255,215,0,.12);border:1px solid var(--yellow);color:var(--yellow)}
+.txc-det{font-size:10px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txc-hash{font-size:9px;color:var(--text3);margin-top:1px}
+.txc-hash a{color:var(--text3);text-decoration:none}
+.txc-hash a:hover{color:var(--blue)}
+.txc-right{text-align:right;flex-shrink:0}
+.txc-val{font-size:11px;font-weight:500;white-space:nowrap}
+.txc-val.pos{color:var(--green)}
+.txc-val.neg{color:var(--red)}
+.txc-val.neu{color:var(--text2)}
+.txc-time{font-size:9px;color:var(--text3);margin-top:1px}
+.tok-pills{margin-top:3px;display:flex;flex-wrap:wrap;gap:2px}
+.tok-pill{font-size:8px;padding:1px 5px;border-radius:8px;border:1px solid var(--border);color:var(--text2);background:var(--bg3)}
+.load-more{text-align:center;padding:10px;font-size:10px;color:var(--text3);cursor:pointer;border:1px dashed var(--border);border-radius:4px;margin-top:3px}
+.load-more:hover{color:var(--blue);border-color:var(--blue)}
+
+/* ── VIEW: SUMMARY ── */
+#v-summary{display:none;flex:1;overflow-y:auto;padding:10px;gap:10px;flex-wrap:wrap;align-content:flex-start}
+#v-summary::-webkit-scrollbar{width:3px}
+#v-summary::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.chart-card{border:1px solid var(--border);border-radius:4px;padding:14px;background:var(--bg1);min-width:280px;flex:1}
+.chart-title{font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px}
+.bar-row{display:flex;align-items:center;gap:7px;margin-bottom:4px}
+.bar-lbl{font-size:9px;color:var(--text2);width:65px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-track{flex:1;background:var(--bg3);border-radius:2px;height:12px;overflow:hidden}
+.bar-fill{height:100%;border-radius:2px;opacity:.75}
+.bar-cnt{font-size:9px;color:var(--text3);width:20px;text-align:right;flex-shrink:0}
+.hmap{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.hmap-cell{aspect-ratio:1;border-radius:2px;transition:opacity .15s;cursor:default}
+.hmap-cell:hover{opacity:1!important}
+.bar-chart-h{display:flex;align-items:flex-end;gap:2px;height:46px;padding-top:4px}
+.bar-col{flex:1;border-radius:2px 2px 0 0;min-height:2px;cursor:default}
+.bar-col:hover{filter:brightness(1.4)}
+
+/* ── VIEW: ALERTS ── */
+#v-alerts{display:none;flex-direction:column;height:100%;overflow:hidden}
+#alerts-toolbar{display:flex;gap:6px;padding:7px 8px;border-bottom:1px solid var(--border);background:var(--bg1);flex-shrink:0;align-items:center}
+#alert-list{flex:1;overflow-y:auto;padding:7px}
+#alert-list::-webkit-scrollbar{width:3px}
+#alert-list::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.alert-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--border);border-radius:3px;margin-bottom:4px;background:var(--bg1);font-size:10px;cursor:pointer;transition:background .1s}
+.alert-row:hover{background:var(--bg2)}
+.alert-row.type-buy{border-left:3px solid var(--green)}
+.alert-row.type-sell{border-left:3px solid var(--red)}
+.alert-row.type-transfer,.alert-row.type-send,.alert-row.type-receive{border-left:3px solid var(--blue)}
+.alert-row.type-create{border-left:3px solid var(--purple)}
+.alert-row.type-approve{border-left:3px solid var(--yellow)}
+.alert-row.type-contract{border-left:3px solid var(--orange)}
+.alert-time{font-size:9px;color:var(--text3);flex-shrink:0;width:60px}
+.alert-icon{font-size:14px;flex-shrink:0}
+.alert-body{flex:1;min-width:0}
+.alert-wallet{font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alert-detail{font-size:9px;color:var(--text2)}
+.alert-val{text-align:right;font-size:10px;flex-shrink:0}
+.alert-val.pos{color:var(--green)}
+.alert-val.neg{color:var(--red)}
+.alert-val.neu{color:var(--text2)}
+
+/* ── INFO/DETAIL SHARED ── */
+.info-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);font-size:10px;gap:8px}
+.info-row:last-child{border-bottom:none}
+.ik{color:var(--text3);flex-shrink:0}
+.iv{color:var(--text);text-align:right;word-break:break-all}
+.iv a{color:var(--blue);text-decoration:none}
+.iv a:hover{text-decoration:underline}
+.sub-title{font-size:8px;letter-spacing:2px;color:var(--text3);text-transform:uppercase;padding:7px 0 5px;border-bottom:1px solid var(--border);margin-bottom:3px}
+.wd-bal{margin:8px 0;padding:9px;background:var(--bg3);border:1px solid var(--border);border-radius:3px;text-align:center}
+.wd-bal .big{font-family:var(--font-hud);font-size:18px;color:var(--blue)}
+.wd-bal .sub{font-size:9px;color:var(--text3);margin-top:1px}
+.wd-bal .usd{font-size:11px;color:var(--green);margin-top:2px}
+.tok-item{display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)}
+.tok-item:last-child{border-bottom:none}
+.tok-sym{font-size:11px;font-weight:600;color:var(--text)}
+.tok-bal{font-size:10px;color:var(--text2);text-align:right}
+.tok-addr{font-size:8px;color:var(--text3)}
+
+/* ── BADGES ── */
+.badge{display:inline-block;padding:1px 5px;border-radius:2px;font-size:8px;letter-spacing:.5px;font-weight:600;text-transform:uppercase}
+.badge.g{background:rgba(0,255,136,.12);color:var(--green);border:1px solid var(--green-dim)}
+.badge.r{background:rgba(255,48,85,.12);color:var(--red);border:1px solid var(--red-dim)}
+.badge.b{background:rgba(0,170,255,.1);color:var(--blue);border:1px solid var(--blue-dim)}
+.badge.y{background:rgba(255,215,0,.1);color:var(--yellow);border:1px solid rgba(255,215,0,.3)}
+.badge.p{background:rgba(160,80,255,.1);color:var(--purple);border:1px solid rgba(160,80,255,.3)}
+
+/* ── MODALS ── */
+.modal-ov{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:10000;display:flex;align-items:center;justify-content:center;animation:fadein .18s}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.modal{background:var(--bg1);border:1px solid var(--border2);border-radius:5px;padding:22px;width:500px;max-width:95vw;box-shadow:0 24px 64px rgba(0,0,0,.75);max-height:90vh;overflow-y:auto}
+.modal::-webkit-scrollbar{width:3px}
+.modal::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.modal-title{font-family:var(--font-hud);font-size:12px;letter-spacing:2px;color:var(--text);margin-bottom:14px;text-transform:uppercase}
+.s-row{padding:9px 0;border-bottom:1px solid var(--border)}
+.s-row:last-child{border-bottom:none}
+.s-lbl{font-size:9px;color:var(--text3);letter-spacing:.5px;margin-bottom:4px;text-transform:uppercase}
+.s-row input[type=range]{width:100%;accent-color:var(--blue)}
+
+/* ── TOASTS ── */
+#toasts{position:fixed;bottom:16px;right:16px;z-index:9998;display:flex;flex-direction:column;gap:6px;max-width:320px;pointer-events:none}
+.toast{background:var(--bg2);border:1px solid var(--border2);border-radius:4px;padding:10px 12px;font-size:11px;box-shadow:0 8px 24px rgba(0,0,0,.55);animation:t-in .22s ease;display:flex;gap:8px;align-items:start;pointer-events:all;cursor:pointer}
+.toast.type-buy{border-left:3px solid var(--green)}
+.toast.type-sell{border-left:3px solid var(--red)}
+.toast.type-transfer,.toast.type-send,.toast.type-receive{border-left:3px solid var(--blue)}
+.toast.type-approve{border-left:3px solid var(--yellow)}
+.toast.type-create{border-left:3px solid var(--purple)}
+.toast.type-contract{border-left:3px solid var(--orange)}
+@keyframes t-in{from{transform:translateX(105%);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes t-out{from{opacity:1}to{transform:translateX(110%);opacity:0}}
+.toast.out{animation:t-out .22s ease forwards}
+.t-icon{font-size:16px;flex-shrink:0;line-height:1.1}
+.t-body{flex:1;min-width:0}
+.t-title{font-weight:600;color:var(--text);margin-bottom:1px;font-size:11px}
+.t-det{color:var(--text2);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── MISC ── */
+.spinner{width:12px;height:12px;border:2px solid var(--border2);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite;display:inline-block;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+.warn-box{padding:9px 11px;background:rgba(255,136,0,.09);border:1px solid var(--orange);border-radius:3px;font-size:10px;color:var(--orange);line-height:1.6;margin-bottom:8px}
+.err-banner{display:none;align-items:center;gap:7px;padding:4px 14px;background:rgba(255,48,85,.1);border-bottom:1px solid var(--red);font-size:10px;color:var(--red);position:absolute;top:48px;left:0;right:0;z-index:150}
+.err-banner.on{display:flex}
+*::-webkit-scrollbar{width:3px;height:3px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.net-stat-row{display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:10px}
+.net-stat-row:last-child{border-bottom:none}
+.net-stat-k{color:var(--text3)}
+.net-stat-v{color:var(--text);font-weight:500}
+.recent-tx{padding:5px 0;border-bottom:1px solid var(--border);display:flex;gap:7px;align-items:center;font-size:10px;cursor:pointer}
+.recent-tx:last-child{border-bottom:none}
+.recent-tx:hover .txc-hash a{color:var(--blue)}
+
+/* ── INVESTIGATE / TRACE VIEW ── */
+#v-trace{display:none;flex-direction:column;height:100%;overflow:hidden}
+#trace-bar{display:flex;gap:5px;padding:7px 8px;border-bottom:1px solid var(--border);background:var(--bg1);flex-shrink:0;align-items:center}
+#trace-bar input{flex:1;margin:0}
+.trace-alert-box{padding:0 7px;background:var(--bg1);flex-shrink:0;max-height:80px;overflow-y:auto}
+.tal{display:flex;align-items:center;gap:6px;padding:5px 8px;margin:4px 0;border-radius:3px;font-size:10px;border:1px solid;cursor:pointer}
+.tal:hover{opacity:.85}
+.tal.shared{border-color:var(--yellow);background:rgba(255,215,0,.08);color:var(--yellow)}
+.tal.risk-high{border-color:var(--red);background:rgba(255,48,85,.07);color:var(--red)}
+.tal.info-blue{border-color:var(--blue);background:var(--blue-glow);color:var(--blue)}
+#trace-body{display:flex;flex:1;overflow:hidden;min-height:0}
+#trace-cw{flex:1;position:relative;overflow:hidden;background:var(--bg0);min-width:0}
+#trace-canvas{display:block;cursor:grab}
+#trace-canvas.grabbing{cursor:grabbing}
+#tc-tooltip{position:absolute;pointer-events:none;display:none;background:var(--bg2);border:1px solid var(--border2);border-radius:3px;padding:8px 10px;font-size:10px;min-width:160px;max-width:220px;z-index:50;box-shadow:0 4px 20px rgba(0,0,0,.6);line-height:1.6}
+#tc-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text3);pointer-events:none;padding:20px;text-align:center}
+#trace-panel{width:270px;flex-shrink:0;border-left:1px solid var(--border);background:var(--bg1);display:flex;flex-direction:column;overflow:hidden}
+#tpanel-head{padding:10px 12px;border-bottom:1px solid var(--border);flex-shrink:0}
+#tpanel-body{flex:1;overflow-y:auto;padding:10px}
+#tpanel-body::-webkit-scrollbar{width:3px}
+#tpanel-body::-webkit-scrollbar-thumb{background:var(--border2)}
+#trace-foot{padding:5px 10px;border-top:1px solid var(--border);background:var(--bg1);font-size:9px;color:var(--text2);display:none;flex-shrink:0;gap:7px;align-items:center}
+.tprog{flex:1;height:4px;background:var(--bg3);border-radius:2px;overflow:hidden}
+.tprog-f{height:100%;background:var(--blue);border-radius:2px;transition:width .25s}
+.risk-bar{width:100%;height:10px;background:var(--bg3);border-radius:5px;overflow:hidden;margin:3px 0 6px}
+.risk-bar-f{height:100%;border-radius:5px;transition:width .5s}
+.risk-hi{background:linear-gradient(90deg,var(--orange),var(--red))}
+.risk-md{background:linear-gradient(90deg,var(--yellow),var(--orange))}
+.risk-lo{background:var(--green)}
+.risk-factor{display:flex;gap:5px;align-items:flex-start;padding:2px 0;font-size:10px;color:var(--text2);line-height:1.4}
+.rfd{width:6px;height:6px;border-radius:50%;flex-shrink:0;margin-top:3px}
+.ent-tag{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:9px;font-size:9px;font-weight:600;border:1px solid;margin-bottom:4px}
+.et-bridge{color:var(--yellow);border-color:var(--yellow);background:rgba(255,215,0,.1)}
+.et-cex,.et-exchange{color:var(--text2);border-color:var(--border2);background:var(--bg3)}
+.et-dex,.et-protocol{color:var(--blue);border-color:var(--blue-dim);background:var(--blue-glow)}
+.et-tracked{color:var(--green);border-color:var(--green-dim);background:var(--green-glow)}
+.et-deployer,.et-dev{color:var(--orange);border-color:var(--orange);background:rgba(255,136,0,.09)}
+.et-mixer,.et-flagged{color:var(--red);border-color:var(--red-dim);background:var(--red-glow)}
+.et-root{color:var(--pulse);border-color:var(--pulse);background:rgba(255,32,112,.1)}
+.et-unknown{color:var(--text3);border-color:var(--border);background:var(--bg3)}
+.chain-step{display:flex;gap:7px;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--border);font-size:10px;cursor:pointer}
+.chain-step:hover{background:var(--bg2)}
+.chain-step:last-child{border-bottom:none}
+.cstep-depth{color:var(--text3);font-size:9px;width:14px;flex-shrink:0;text-align:right;padding-top:1px}
+.cstep-icon{font-size:13px;flex-shrink:0;line-height:1.2}
+.cstep-body{flex:1;min-width:0}
+.cstep-name{font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cstep-addr{font-size:9px;color:var(--text3)}
+#launch-list{overflow:auto;flex:1;min-height:0}
+.launch-row{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--border);font-size:10px}
+.launch-symbol{font-weight:700;color:var(--text)}
+.launch-name{color:var(--text2);font-size:10px}
+.launch-meta{color:var(--text3);font-size:9px;line-height:1.5}
+.launch-flags{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end}
+.flag{font-size:8px;padding:1px 5px;border-radius:8px;border:1px solid var(--border2);color:var(--text2);white-space:nowrap}
+.flag-tracked{color:var(--green);border-color:var(--green-dim);background:var(--green-glow)}
+.flag-liberty{color:var(--yellow);border-color:var(--yellow);background:rgba(255,215,0,.1)}
+.flag-warn{color:var(--orange);border-color:var(--orange);background:rgba(255,136,0,.1)}
+.flag-pqai{color:var(--purple);border-color:var(--purple);background:rgba(160,80,255,.12)}
+.flag-new{color:#fff;background:var(--pulse);border-color:var(--pulse)}
+.launch-creator{padding:5px 8px;border-bottom:1px solid var(--border);cursor:pointer;font-size:10px;display:flex;gap:8px;align-items:center}
+.launch-creator:hover{background:var(--bg2)}
+.launch-addr{color:var(--blue)}
+.launch-uname{color:var(--text2)}
+.launch-count{color:var(--text3);margin-left:auto}
+.launch-vol{text-align:right;color:var(--text2);font-size:9px;white-space:nowrap}
+@media (max-width:900px){
+  .launch-row{grid-template-columns:1fr;gap:3px}
+  .launch-flags{justify-content:flex-start}
+  .launch-vol{text-align:left}
+}
+@media (max-width:900px){
+  html,body{overflow:auto}
+  #app{height:auto;min-height:100vh;grid-template-columns:1fr;grid-template-rows:auto auto 1fr}
+  header{flex-wrap:wrap;height:auto;padding:6px 8px;gap:6px}
+  .nav{overflow-x:auto;flex:1 1 100%;order:3;scrollbar-width:none}
+  .nav::-webkit-scrollbar{display:none}
+  .price-pill,.hdr-spacer{display:none}
+  .logo-sub{display:none}
+  #sidebar{position:static;width:auto;max-width:100%;min-width:0;max-height:45vh;border-right:none;border-bottom:1px solid var(--border);order:2}
+  #wallet-list{max-height:28vh;min-width:0}
+  #main{min-width:0;order:3}
+  #dash-stats{grid-template-columns:repeat(2,1fr)}
+  #dash-body{grid-template-columns:1fr}
+  #trace-body,#trace-panel,#trace-cw{width:100%}
+  #trace-panel{position:static;max-height:45vh}
+  .modal{width:95vw;max-height:90vh;overflow:auto}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ══ HEADER ══ -->
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="13" stroke="#ff2070" stroke-width="1.5" opacity=".4"/><circle cx="14" cy="14" r="9" stroke="#ff2070" stroke-width="1"/><path d="M5 14 Q9 7 14 14 Q19 21 23 14" stroke="#ff2070" stroke-width="1.5" fill="none"/></svg>
+    <div><div class="logo-text">PulseTrack</div><div class="logo-sub">Chain Monitor</div></div>
+  </div>
+  <nav class="nav">
+    <div class="nav-btn active" onclick="showView('dash',this)">Dashboard</div>
+    <div class="nav-btn" onclick="showView('feed',this)">Feed</div>
+    <div class="nav-btn" onclick="showView('launch',this)">🚀 Launchpad</div>
+    <div class="nav-btn" onclick="showView('summary',this)">Summary</div>
+    <div class="nav-btn" id="alerts-nav-btn" onclick="showView('alerts',this)">Alerts<span class="nav-badge" id="alert-badge" style="display:none">0</span></div>
+    <div class="nav-btn" id="trace-nav-btn" onclick="showView('trace',this)">🔍 Investigate</div>
+  </nav>
+  <div class="hdr-spacer"></div>
+  <div class="price-pill" id="price-pill" title="PLS quote via WPLS (Wrapped Pulse); native PLS may differ slightly">
+    <span style="font-size:9px;color:var(--text3)">PLS*</span>
+    <span class="price-val" id="price-val">—</span>
+    <span class="price-chg" id="price-chg"></span>
+  </div>
+  <div class="status-bar">
+    <div class="si"><div class="dot" id="api-dot"></div><span id="api-txt">No Key</span></div>
+    <div class="si"><div class="dot" id="poll-dot"></div><span id="poll-txt">Off</span></div>
+    <div class="si" id="last-wrap" style="display:none"><span id="last-txt"></span></div>
+  </div>
+  <button class="btn active" id="poll-btn" onclick="togglePolling()">▶ Poll</button>
+  <button class="btn icon-only" id="sound-btn" onclick="toggleSound()" title="Toggle sound alerts">🔇</button>
+  <button class="btn icon-only" onclick="openSettings()" title="Settings">⚙</button>
+  <button class="btn icon-only" onclick="exportCSV()" title="Export CSV">⬇</button>
+</header>
+
+<!-- Error banner -->
+<div class="err-banner" id="err-banner">
+  <span>⚠</span><span id="err-txt"></span>
+  <button class="btn" style="margin-left:auto;padding:2px 7px;font-size:9px" onclick="dismissErr()">✕</button>
+</div>
+
+<!-- ══ SIDEBAR ══ -->
+<div id="sidebar">
+  <div class="sb-head">
+    <span class="sb-title">Wallets (<span id="wallet-count">0</span>)</span>
+    <button class="btn green" style="padding:3px 9px;font-size:9px" onclick="toggleAddForm()">+ Add</button>
+  </div>
+  <div id="wallet-list"></div>
+  <div id="add-form">
+    <label class="fl">Address</label>
+    <input type="text" id="f-addr" placeholder="0x…" onkeydown="if(event.key==='Enter')addWallet()"/>
+    <label class="fl">Label</label>
+    <input type="text" id="f-name" placeholder="My Wallet" onkeydown="if(event.key==='Enter')addWallet()"/>
+    <label class="fl">Tag</label>
+    <select id="f-tag">
+      <option value="">— No tag —</option>
+      <option value="Whale">🐳 Whale</option>
+      <option value="DeFi">📈 DeFi</option>
+      <option value="Trading">⚡ Trading</option>
+      <option value="HODL">💎 HODL</option>
+      <option value="Watch">👁 Watch</option>
+      <option value="Bot">🤖 Bot</option>
+    </select>
+    <label class="fl">Whale Alert Threshold (PLS)</label>
+    <input type="text" id="f-whale" placeholder="e.g. 100000 (leave blank = global)"/>
+    <div class="fa">
+      <button class="btn green" onclick="addWallet()">Add</button>
+      <button class="btn" onclick="toggleAddForm()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MAIN ══ -->
+<div id="main">
+
+  <!-- VIEW: DASHBOARD -->
+  <div id="v-dash">
+    <div id="dash-stats">
+      <div class="dstat"><div class="dstat-lbl">Portfolio</div><div class="dstat-val b" id="ds-portfolio">0 PLS</div><div class="dstat-sub" id="ds-usd">$— USD</div></div>
+      <div class="dstat"><div class="dstat-lbl">Wallets</div><div class="dstat-val b" id="ds-wallets">0</div><div class="dstat-sub">tracked</div></div>
+      <div class="dstat"><div class="dstat-lbl">Transactions</div><div class="dstat-val g" id="ds-txns">0</div><div class="dstat-sub">detected</div></div>
+      <div class="dstat"><div class="dstat-lbl">24h Activity</div><div class="dstat-val y" id="ds-24h">0</div><div class="dstat-sub">transactions</div></div>
+      <div class="dstat"><div class="dstat-lbl">Cross-Links</div><div class="dstat-val p" id="ds-links">0</div><div class="dstat-sub">wallet pairs</div></div>
+    </div>
+    <div id="dash-body">
+      <div id="map-wrap">
+        <canvas id="mindmap"></canvas>
+        <div id="map-tooltip"></div>
+        <div id="map-controls">
+          <button class="btn icon-only" onclick="mindMap.resetLayout()" title="Reset layout">⟳</button>
+          <button class="btn icon-only" onclick="mindMap.toggleLabels()" title="Toggle labels">T</button>
+          <button class="btn icon-only" onclick="exportMapPNG()" title="Export mind map as PNG">🖼</button>
+        </div>
+        <div id="map-legend">
+          <div class="leg-item"><div class="leg-dot" style="background:var(--green)"></div> Active</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--blue)"></div> Normal</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--purple)"></div> Cross-link</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--red)"></div> Error</div>
+        </div>
+      </div>
+      <div id="dash-panel">
+        <div class="dpanel-hdr">
+          <div class="dpanel-title">Network Overview</div>
+          <div id="dpanel-actions" style="display:flex;gap:5px;flex-wrap:wrap"></div>
+        </div>
+        <div id="dash-detail"><div style="color:var(--text3);font-size:10px;padding:20px;text-align:center;line-height:2">Click a wallet node<br>to view details.<br><br>Or add your first wallet<br>to get started.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW: FEED -->
+  <div id="v-feed">
+    <div class="search-row">
+      <input type="text" id="search-input" placeholder="Search by hash, address, token…" oninput="onSearch()" style="margin:0"/>
+      <button class="btn" onclick="clearSearch()">✕</button>
+    </div>
+    <div class="filter-row">
+      <span class="pill active" onclick="setFilter('all',this)">All</span>
+      <span class="pill f-buy"  onclick="setFilter('buy',this)">Buy</span>
+      <span class="pill f-sell" onclick="setFilter('sell',this)">Sell</span>
+      <span class="pill"        onclick="setFilter('transfer',this)">Transfer</span>
+      <span class="pill"        onclick="setFilter('approve',this)">Approve</span>
+      <span class="pill"        onclick="setFilter('create',this)">Create</span>
+      <span class="pill"        onclick="setFilter('contract',this)">Contract</span>
+      <div style="flex:1"></div>
+      <button class="btn" id="refresh-btn" onclick="manualRefresh()">↻ Refresh</button>
+    </div>
+    <div id="activity-feed">
+      <div class="feed-empty" id="feed-empty">
+        <div class="feed-empty-icon">📡</div>
+        <div style="font-size:11px">Awaiting chain activity…</div>
+        <div style="font-size:9px">Add wallets and start polling</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW: LAUNCHPAD WATCH -->
+  <div id="v-launch">
+    <div class="search-row">
+      <input type="text" id="launch-filter" placeholder="Filter name/symbol/creator (e.g. PQAI, liberty, 0x…)" oninput="renderLaunchList()" style="margin:0"/>
+      <button class="btn" onclick="loadLaunchData(true)">↻ Refresh</button>
+      <button class="btn" id="launch-live-btn" onclick="toggleLaunchLive()">⏸ Pause live</button>
+      <label style="font-size:9px;color:var(--text2);display:flex;gap:4px;align-items:center"><input type="checkbox" id="launch-window-only" onchange="renderLaunchList()"/> Launch window only (≥18:55 ET)</label>
+      <button class="btn green" onclick="loadLaunchWatchlist()">＋ Liberty wallets</button>
+    </div>
+    <div id="launch-status"></div>
+    <div id="launch-summary" style="padding:8px 2px;font-size:10px;color:var(--text2);line-height:1.7"></div>
+    <div id="launch-creators"></div>
+    <div id="launch-list"></div>
+    <div id="launch-pairs"></div>
+    <div style="padding:8px 2px;font-size:9px;color:var(--text3);line-height:1.6">
+      Reads the public Liberty Launchpad API (apis.libertyswap.finance). Flags are labels, not proof of ownership: use 🔍 Investigate to trace a creator’s funding chain before drawing conclusions.
+    </div>
+  </div>
+
+  <!-- VIEW: SUMMARY -->
+  <div id="v-summary"></div>
+
+  <!-- VIEW: ALERTS -->
+  <div id="v-alerts">
+    <div id="alerts-toolbar">
+      <span style="font-size:10px;color:var(--text2)">Alert History</span>
+      <div style="flex:1"></div>
+      <select id="alert-filter" onchange="renderAlertLog()" style="width:auto;margin:0;padding:3px 7px;font-size:9px">
+        <option value="all">All Types</option>
+        <option value="buy">Buy</option>
+        <option value="sell">Sell</option>
+        <option value="transfer">Transfer</option>
+        <option value="create">Create</option>
+        <option value="approve">Approve</option>
+        <option value="contract">Contract</option>
+      </select>
+      <button class="btn" style="font-size:9px;padding:3px 8px" onclick="clearAlerts()">Clear All</button>
+    </div>
+    <div id="alert-list">
+      <div class="feed-empty"><div class="feed-empty-icon">🔕</div><div style="font-size:11px">No alerts yet</div></div>
+    </div>
+  </div>
+
+  <!-- VIEW: INVESTIGATE / WALLET TRACE -->
+  <div id="v-trace">
+    <div id="trace-bar">
+      <input type="text" id="trace-addr" placeholder="Paste any wallet address to trace its funding chain back to origin…" onkeydown="if(event.key==='Enter')startTrace()" list="trace-history-list"/>
+      <datalist id="trace-history-list"></datalist>
+      <select id="trace-depth" style="width:auto;margin:0;padding:5px 8px;font-size:10px">
+        <option value="2">2 hops</option>
+        <option value="3" selected>3 hops</option>
+        <option value="4">4 hops</option>
+        <option value="5">5 hops</option>
+        <option value="7">7 hops</option>
+        <option value="10">10 hops</option>
+      </select>
+      <button class="btn green" id="trace-btn" onclick="startTrace()">🔍 Trace</button>
+      <button class="btn" id="trace-stop" onclick="cancelTrace()" style="display:none">✕ Stop</button>
+      <button class="btn" id="trace-export-btn" onclick="exportTraceReport()" style="display:none" title="Export investigation report">⬇ Report</button>
+      <button class="btn" id="trace-png-btn" onclick="exportTracePNG()" style="display:none" title="Export trace as PNG">🖼 PNG</button>
+      <button class="btn" id="trace-save-btn" onclick="saveTrace()" style="display:none" title="Save trace to compare with future investigations">💾 Save</button>
+      <button class="btn" id="trace-compare-btn" onclick="compareTraces()" style="display:none" title="Compare all saved traces for shared funders">🔗 Compare</button>
+      <button class="btn icon-only" onclick="resetTraceCamera()" title="Reset view">⊙</button>
+    </div>
+    <div id="trace-alert-box"></div>
+    <div id="trace-body">
+      <div id="trace-cw">
+        <canvas id="trace-canvas"></canvas>
+        <div id="tc-empty">
+          <div style="font-size:40px;opacity:.15">🔍</div>
+          <div style="font-size:11px;color:var(--text2)">Wallet Funding Chain Investigator</div>
+          <div style="font-size:10px;max-width:320px;line-height:1.7">Paste any address above and hit <b>Trace</b>. The tool will walk backwards through the blockchain finding who funded that wallet, who funded <em>that</em> wallet, and so on — all the way back to a CEX, bridge, or known origin.</div>
+          <div style="font-size:9px;color:var(--text3);margin-top:4px">Double-click a node to open it in the explorer · Drag to pan · Scroll to zoom</div>
+        </div>
+        <div id="tc-tooltip"></div>
+      </div>
+      <div id="trace-panel">
+        <div id="tpanel-head">
+          <div class="detail-title">Node Inspector</div>
+          <div id="tpanel-actions" style="display:flex;gap:4px;flex-wrap:wrap"></div>
+        </div>
+        <div id="tpanel-body">
+          <div style="color:var(--text3);font-size:10px;text-align:center;padding:20px;line-height:1.9">Click any node<br>to inspect it</div>
+        </div>
+      </div>
+    </div>
+    <div id="trace-foot">
+      <span id="trace-foot-txt">Initializing…</span>
+      <div class="tprog"><div class="tprog-f" id="trace-pbar" style="width:0%"></div></div>
+      <span id="trace-foot-count" style="white-space:nowrap;flex-shrink:0"></span>
+    </div>
+  </div>
+
+</div><!-- end #main -->
+</div><!-- end #app -->
+
+<div id="toasts"></div>
+
+<!-- SETTINGS MODAL -->
+<div id="settings-modal" style="display:none">
+  <div class="modal-ov" onclick="if(event.target===this)closeSettings()">
+    <div class="modal">
+      <div class="modal-title">⚙ Settings</div>
+      <div class="s-row">
+        <div class="s-lbl">Scan API Key</div>
+        <input type="«redacted:secret-source»" id="s-key" placeholder="Leave blank for rate-limited access"/>
+        <div style="font-size:9px;color:var(--text3);margin-top:3px">Get at <a href="https://scan.pulsefusion.io/developers" target="_blank" style="color:var(--blue)">scan.pulsefusion.io/developers</a> · Default endpoint: scan.pulsefusion.io/api · Optional key: higher limits</div>
+      </div>
+      <div class="s-row">
+        <div class="s-lbl">Scan API Endpoint</div>
+        <input type="text" id="s-apibase" placeholder="https://scan.pulsefusion.io/api"/>
+      </div>
+      <div class="s-row">
+        <div class="s-lbl">Block Explorer</div>
+        <input type="text" id="s-explorer" placeholder="https://scan.pulsefusion.io"/>
+      </div>
+      <div class="s-row">
+        <div class="s-lbl">Poll Interval</div>
+        <select id="s-interval">
+          <option value="15">Every 15 seconds</option>
+          <option value="30" selected>Every 30 seconds</option>
+          <option value="60">Every 1 minute</option>
+          <option value="120">Every 2 minutes</option>
+          <option value="300">Every 5 minutes</option>
+        </select>
+      </div>
+      <div class="s-row">
+        <div class="s-lbl">History Depth (initial fetch per wallet)</div>
+        <select id="s-depth">
+          <option value="10">Last 10 transactions</option>
+          <option value="25" selected>Last 25 transactions</option>
+          <option value="50">Last 50 transactions</option>
+          <option value="100">Last 100 transactions</option>
+        </select>
+      </div>
+      <div class="s-row">
+        <div class="s-lbl">Global Whale Alert Threshold (PLS) — 0 = disabled</div>
+        <input type="text" id="s-whale" placeholder="e.g. 500000"/>
+      </div>
+      <div class="s-row">
+        <div class="s-lbl">Sound Volume</div>
+        <input type="range" id="s-vol" min="0" max="100" value="30" style="margin-top:4px"/>
+      </div>
+      <div class="s-row">
+        <div class="s-lbl">Browser Notifications</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+          <button class="btn" id="s-notif-btn" onclick="requestNotifications()">Enable</button>
+          <span id="s-notif-st" style="font-size:9px;color:var(--text3)"></span>
+        </div>
+      </div>
+      <div class="s-row">
+        <div class="s-lbl">Notify / Alert On</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:5px">
+          <label style="display:flex;align-items:center;gap:3px;font-size:10px;cursor:pointer"><input type="checkbox" id="n-buy" checked> <span style="color:var(--green)">Buy</span></label>
+          <label style="display:flex;align-items:center;gap:3px;font-size:10px;cursor:pointer"><input type="checkbox" id="n-sell" checked> <span style="color:var(--red)">Sell</span></label>
+          <label style="display:flex;align-items:center;gap:3px;font-size:10px;cursor:pointer"><input type="checkbox" id="n-transfer" checked> <span style="color:var(--blue)">Transfer</span></label>
+          <label style="display:flex;align-items:center;gap:3px;font-size:10px;cursor:pointer"><input type="checkbox" id="n-approve"> <span style="color:var(--yellow)">Approve</span></label>
+          <label style="display:flex;align-items:center;gap:3px;font-size:10px;cursor:pointer"><input type="checkbox" id="n-create" checked> <span style="color:var(--purple)">Create</span></label>
+          <label style="display:flex;align-items:center;gap:3px;font-size:10px;cursor:pointer"><input type="checkbox" id="n-contract"> <span style="color:var(--orange)">Contract</span></label>
+          <label style="display:flex;align-items:center;gap:3px;font-size:10px;cursor:pointer"><input type="checkbox" id="n-whale" checked> <span style="color:var(--yellow)">🐋 Whale</span></label>
+        </div>
+      </div>
+      <div style="display:flex;gap:7px;margin-top:14px;justify-content:flex-end">
+        <button class="btn" onclick="closeSettings()">Cancel</button>
+        <button class="btn green" onclick="saveSettings()">Save Settings</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TX MODAL -->
+<div id="tx-modal" style="display:none">
+  <div class="modal-ov" onclick="if(event.target===this)closeTxModal()">
+    <div class="modal">
+      <div class="modal-title" id="tx-modal-title"></div>
+      <div id="tx-modal-body"></div>
+      <div style="display:flex;gap:7px;margin-top:14px;justify-content:flex-end">
+        <button class="btn" onclick="closeTxModal()">Close</button>
+        <button class="btn green" id="tx-link">View on Explorer ↗</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════════
+//  CONSTANTS
+// ═══════════════════════════════════════════════════════
+const API_BASE       = 'https://scan.pulsefusion.io/api';
+const EXPLORER       = 'https://scan.pulsefusion.io';
+const PRICE_API      = 'https://api.geckoterminal.com/api/v2/networks/pulsechain/tokens/0xA1077a294dDE1B09bB078844df40758a5D0f9a27';
+const SCHEMA_VER     = 4;
+const MAX_TX_MEM     = 1000;
+const MAX_SEEN       = 7000;
+const FEED_CAP       = 150;
+const TOKEN_CACHE_TTL = 5 * 60_000;
+const PRICE_CACHE_TTL = 60_000;
+const SAVE_DEBOUNCE  = 2500;
+const MAX_PARALLEL   = 3;
+const MAX_RETRIES    = 3;
+const TOAST_TTL      = 5500;
+const TOAST_DEDUP_TTL = 7000;
+const TRACE_MAX_SAVED   = 10;  // max past traces to keep for comparison
+const TRACE_MAX_FUNDERS = 3;   // max branches per node during trace
+const TIME_REFRESH   = 30_000;
+const WPLS           = '0xA1077a294dDE1B09bB078844df40758a5D0f9a27'.toLowerCase();
+const explorerBase   = () => S.settings.explorer || EXPLORER;
+
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+const S = {
+  wallets: [],       // { id,address,name,tag,balance,lastBlock,txCount,hasActivity,activityTimer,consecutiveErrors,added,whaleThreshold }
+  transactions: [],
+  seenHashes: new Set(),
+  alertLog: [],      // { id,ts,type,walletName,walletId,label,value,hash,icon }
+  settings: {
+    apiBase: API_BASE, explorer: EXPLORER,
+    apiKey:'', pollInterval:30, txDepth:25, whaleThreshold:0, soundEnabled:false, soundVol:30,
+    notifBuy:true, notifSell:true, notifTransfer:true, notifApprove:false,
+    notifCreate:true, notifContract:false, notifWhale:true,
+  },
+  polling:false, pollBusy:false, pollTimer:null,
+  selectedWallet:null,
+  activeFilter:'all',
+  activeView:'dash',
+  searchQuery:'',
+  stats:{ totalTx:0, newActivity:0, alertsSent:0 },
+  tokenCache:new Map(),
+  priceCache:{ usd:null, change24h:null, ts:0 },
+  dirty:{ feed:false, wallets:false, stats:false, dash:false },
+  forceFullFeed:false,
+  rafPending:false,
+  newTxQueue:[],
+  toastDedup:new Map(),
+  saveTimer:null,
+  timeTimer:null,
+  crossLinks:[],     // [{idxA,idxB}] wallet pairs that have transacted
+};
+
+// ═══════════════════════════════════════════════════════
+//  TAG STYLES
+// ═══════════════════════════════════════════════════════
+const TAG_STYLES = {
+  Whale:   { color:'#ffd700', bg:'rgba(255,215,0,.12)',   icon:'🐳' },
+  DeFi:    { color:'#00ff88', bg:'rgba(0,255,136,.1)',    icon:'📈' },
+  Trading: { color:'#ff8800', bg:'rgba(255,136,0,.1)',    icon:'⚡' },
+  HODL:    { color:'#00aaff', bg:'rgba(0,170,255,.1)',    icon:'💎' },
+  Watch:   { color:'#a050ff', bg:'rgba(160,80,255,.1)',   icon:'👁' },
+  Bot:     { color:'#ff3055', bg:'rgba(255,48,85,.1)',    icon:'🤖' },
+};
+
+// ═══════════════════════════════════════════════════════
+//  SOUND ENGINE  (Web Audio API, no external deps)
+// ═══════════════════════════════════════════════════════
+let audioCtx = null;
+function getACtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  return audioCtx;
+}
+function beep(freq, dur=0.18, wave='sine', vol=0.06) {
+  if (!S.settings.soundEnabled) return;
+  try {
+    const ctx = getACtx();
+    const osc = ctx.createOscillator();
+    const g   = ctx.createGain();
+    osc.connect(g); g.connect(ctx.destination);
+    osc.type = wave; osc.frequency.value = freq;
+    const v = vol * (S.settings.soundVol / 100);
+    g.gain.setValueAtTime(v, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    osc.start(ctx.currentTime); osc.stop(ctx.currentTime + dur);
+  } catch(e) {}
+}
+function playSound(type) {
+  switch(type) {
+    case 'buy':      beep(523,.15); setTimeout(()=>beep(659,.12),120); break;
+    case 'sell':     beep(415,.15); setTimeout(()=>beep(311,.18),120); break;
+    case 'create':   beep(523,.1);  setTimeout(()=>beep(659,.1),100); setTimeout(()=>beep(784,.18),200); break;
+    case 'approve':  beep(392,.12,'triangle'); break;
+    case 'transfer': beep(440,.12); break;
+    case 'whale':    beep(220,.08); setTimeout(()=>beep(440,.08),90); setTimeout(()=>beep(880,.2),180); break;
+    default:         beep(380,.1,'square',0.03); break;
+  }
+}
+function toggleSound() {
+  S.settings.soundEnabled = !S.settings.soundEnabled;
+  document.getElementById('sound-btn').textContent = S.settings.soundEnabled ? '🔊' : '🔇';
+  if (S.settings.soundEnabled) { playSound('transfer'); }
+  scheduleSave();
+}
+
+// ═══════════════════════════════════════════════════════
+//  REQUEST QUEUE + RETRY
+// ═══════════════════════════════════════════════════════
+const Queue = (() => {
+  const q = []; let active = 0, lastCall = 0;
+  const gap = () => S.settings.apiKey ? 65 : 260;
+  async function tick() {
+    if (!q.length || active >= MAX_PARALLEL) return;
+    const wait = Math.max(0, gap() - (Date.now() - lastCall));
+    if (wait > 0) { setTimeout(tick, wait); return; }
+    active++; lastCall = Date.now();
+    const { fn, resolve, reject } = q.shift();
+    try { resolve(await fn()); } catch(e) { reject(e); }
+    active--; setTimeout(tick, 0);
+  }
+  return {
+    run: fn => new Promise((res, rej) => { q.push({fn,resolve:res,reject:rej}); tick(); }),
+    get depth() { return q.length; },
+  };
+})();
+
+function abortAfter(ms) { const c=new AbortController(); setTimeout(()=>c.abort(),ms); return c.signal; }
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+let pollWatchdog=null;
+
+async function apiFetch(params) {
+  return Queue.run(async () => {
+    const qs = new URLSearchParams(params);
+    if (S.settings.apiKey) qs.set('apikey', S.settings.apiKey);
+    for (let i = 0; i <= MAX_RETRIES; i++) {
+      try {
+        const res = await fetch(`${S.settings.apiBase || API_BASE}?${qs}`, { signal:abortAfter(10_000) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (typeof json.result==='string' && /rate limit/i.test(json.result)) {
+          if (i<MAX_RETRIES) { await sleep(1200*(i+1)); continue; }
+          throw new Error('rate-limited');
+        }
+        return json;
+      } catch(e) { if (i===MAX_RETRIES) throw e; await sleep(400*2**i); }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  PRICE ENGINE
+// ═══════════════════════════════════════════════════════
+async function fetchPrice() {
+  if (Date.now() - S.priceCache.ts < PRICE_CACHE_TTL) return;
+  try {
+    const res = await fetch(PRICE_API, { signal:abortAfter(6000) });
+    const json = await res.json();
+    const attrs = json?.data?.attributes;
+    if (attrs) {
+      S.priceCache.usd = parseFloat(attrs.price_usd) || null;
+      S.priceCache.change24h = parseFloat(attrs.price_percent_change_24h) || null;
+      S.priceCache.ts = Date.now();
+      renderPrice();
+    }
+  } catch(e) { /* price unavailable, no-op */ }
+}
+
+function renderPrice() {
+  const { usd, change24h } = S.priceCache;
+  const pv = document.getElementById('price-val');
+  const pc = document.getElementById('price-chg');
+  if (usd) {
+    pv.textContent = usd < 0.001 ? `$${usd.toFixed(6)}` : `$${usd.toFixed(4)}`;
+    if (change24h != null) {
+      const sign = change24h >= 0 ? '+' : '';
+      pc.textContent = `${sign}${change24h.toFixed(1)}%`;
+      pc.className = `price-chg ${change24h>=0?'up':'dn'}`;
+    }
+  } else { pv.textContent = '—'; }
+}
+
+function plsToUsd(wei) {
+  if (!S.priceCache.usd || !wei) return null;
+  return (parseFloat(wei)/1e18) * S.priceCache.usd;
+}
+
+function portfolioUsd() {
+  if (!S.priceCache.usd) return null;
+  const totalPls = S.wallets.reduce((sum,w)=>sum+(w.balance?parseFloat(w.balance)/1e18:0),0);
+  return totalPls * S.priceCache.usd;
+}
+
+// ═══════════════════════════════════════════════════════
+//  PERSISTENCE
+// ═══════════════════════════════════════════════════════
+function scheduleSave() { clearTimeout(S.saveTimer); S.saveTimer=setTimeout(doSave,SAVE_DEBOUNCE); }
+function doSave() {
+  try {
+    localStorage.setItem('pct_v', SCHEMA_VER);
+    localStorage.setItem('pct_w', JSON.stringify(S.wallets.map(({id,address,name,tag,balance,lastBlock,txCount,added,whaleThreshold})=>({id,address,name,tag,balance,lastBlock,txCount,added,whaleThreshold}))));
+    localStorage.setItem('pct_s', JSON.stringify(S.settings));
+    localStorage.setItem('pct_t', JSON.stringify(S.transactions.slice(0,300)));
+    localStorage.setItem('pct_seen', JSON.stringify([...S.seenHashes].slice(-2000)));
+    localStorage.setItem('pct_log', JSON.stringify(S.alertLog.slice(0,500)));
+  } catch(e) { console.warn('save:',e); }
+}
+function doLoad() {
+  try {
+    const ver = parseInt(localStorage.getItem('pct_v')||'0');
+    if (ver < SCHEMA_VER) { ['pct_w','pct_t','pct_seen','pct_log'].forEach(k=>localStorage.removeItem(k)); localStorage.setItem('pct_v',SCHEMA_VER); }
+    const w=localStorage.getItem('pct_w'); if(w) S.wallets=JSON.parse(w).map(x=>({...x,hasActivity:false,activityTimer:null,consecutiveErrors:0}));
+    const sv=localStorage.getItem('pct_s'); if(sv) S.settings={...S.settings,...JSON.parse(sv)};
+    const t=localStorage.getItem('pct_t'); if(t) S.transactions=JSON.parse(t);
+    const se=localStorage.getItem('pct_seen'); if(se) S.seenHashes=new Set(JSON.parse(se));
+    const al=localStorage.getItem('pct_log'); if(al) S.alertLog=JSON.parse(al);
+    S.stats.totalTx=S.transactions.length;
+    S.stats.alertsSent=0;  // session counter resets on reload
+  } catch(e) { console.warn('load:',e); }
+}
+
+// ═══════════════════════════════════════════════════════
+//  TX CLASSIFICATION
+// ═══════════════════════════════════════════════════════
+const SEL = {
+  'a9059cbb':'transfer','23b872dd':'transferFrom','095ea7b3':'approve',
+  '7ff36ab5':'swapExactETHForTokens','18cbafe5':'swapExactTokensForETH',
+  '38ed1739':'swapExactTokensForTokens','fb3bdb41':'swapETHForExactTokens',
+  '8803dbee':'swapTokensForExactTokens','5c11d795':'swapExactTokensForTokensFee',
+  'b6f9de95':'swapExactETHForTokensFee','791ac947':'swapExactTokensForETHFee',
+  'ac9650d8':'multicall','04e45aaf':'exactInputSingle','c04b8d59':'exactInput',
+  'db3e2198':'exactOutputSingle','5023b4df':'exactOutput',
+  'e8e33700':'addLiquidity','f305d719':'addLiquidityETH',
+  'baa2abde':'removeLiquidity','02751cec':'removeLiquidityETH',
+};
+
+function classify(tx, addr) {
+  const isOut = tx.from?.toLowerCase()===addr.toLowerCase();
+  const inp = tx.input||'0x';
+  const sel = inp.length>=10 ? inp.slice(2,10).toLowerCase() : '';
+  if (!tx.to) return {type:'create',label:'Create Contract',icon:'🪙',color:'purple'};
+  if (tx.isError==='1') return {type:'failed',label:'Failed Tx',icon:'❌',color:'red'};
+  if (inp==='0x') return isOut ? {type:'send',label:'Send PLS',icon:'📤',color:'blue'} : {type:'receive',label:'Receive PLS',icon:'📥',color:'green'};
+  const fn=SEL[sel];
+  if (fn) {
+    if (/swap|exact|multicall/i.test(fn)) {
+      const buy  = /ETHForToken|exactInput/i.test(fn)||fn==='multicall';
+      const sell = /TokensForETH|exactOutput/i.test(fn);
+      if (sell) return {type:'sell',label:'Sell Tokens',icon:'🔴',color:'red'};
+      if (buy)  return {type:'buy',label:'Buy Tokens',icon:'🟢',color:'green'};
+      return {type:'buy',label:'Swap',icon:'🔄',color:'green'};
+    }
+    if (fn==='approve') return {type:'approve',label:'Approve Token',icon:'✅',color:'yellow'};
+    if (fn==='transfer'||fn==='transferFrom') return isOut ? {type:'transfer',label:'Token Transfer Out',icon:'📤',color:'blue'} : {type:'transfer',label:'Token Transfer In',icon:'📥',color:'green'};
+    if (/Liquidity/i.test(fn)) return fn.startsWith('add') ? {type:'contract',label:'Add Liquidity',icon:'💧',color:'blue'} : {type:'contract',label:'Remove Liquidity',icon:'💧',color:'orange'};
+  }
+  return {type:'contract',label:'Contract Call',icon:'⚡',color:'orange'};
+}
+
+// ═══════════════════════════════════════════════════════
+//  FORMAT HELPERS
+// ═══════════════════════════════════════════════════════
+function fmtPls(wei, short=false) {
+  if (!wei||wei==='0') return '0 PLS';
+  const v=Number(wei)/1e18;
+  if (v<0.0001) return '<0.0001 PLS';
+  if (v>=1e9)   return (v/1e9).toFixed(2)+'B PLS';
+  if (v>=1e6)   return (v/1e6).toFixed(2)+'M PLS';
+  if (v>=1e3)   return (v/1e3).toFixed(2)+'K PLS';
+  return v.toFixed(short?2:4)+' PLS';
+}
+function fmtTok(val,dec,sym) {
+  dec=parseInt(dec)||18; const v=Number(val)/10**dec;
+  if (!v||isNaN(v)) return `0 ${sym}`;
+  if (v<0.0001) return `<0.0001 ${sym}`;
+  if (v>=1e9)   return (v/1e9).toFixed(2)+`B ${sym}`;
+  if (v>=1e6)   return (v/1e6).toFixed(2)+`M ${sym}`;
+  if (v>=1e3)   return (v/1e3).toFixed(2)+`K ${sym}`;
+  return v.toFixed(4)+` ${sym}`;
+}
+function fmtUsd(n) { if (n==null) return '—'; if (n>=1e6) return '$'+(n/1e6).toFixed(2)+'M'; if (n>=1e3) return '$'+(n/1e3).toFixed(2)+'K'; return '$'+n.toFixed(2); }
+function fmtGwei(wei) { return (Number(wei)/1e9).toFixed(2)+' Gwei'; }
+function txValueLabel(tx) {
+  const parts=[];
+  if (tx._tokens?.length) {
+    const seen=new Set(), toks=[];
+    for (const t of tx._tokens) {
+      const k=[t.contractAddress,t.from,t.to,t.value].join('|');
+      if (seen.has(k)) continue; seen.add(k);
+      toks.push(fmtTok(t.value,t.tokenDecimal,t.tokenSymbol||'?'));
+    }
+    if (toks.length) parts.push(toks.slice(0,3).join(' + ')+(toks.length>3?` +${toks.length-3} more`:''));
+  }
+  if (tx.value && tx.value!=='0') parts.push(fmtPls(tx.value));
+  return parts.join(' · ')||'—';
+}
+function shortAddr(a) { return a?`${a.slice(0,6)}…${a.slice(-4)}`:'N/A'; }
+function timeAgo(ts) {
+  const s=Math.floor(Date.now()/1000)-parseInt(ts);
+  if (s<60) return `${s}s ago`; if (s<3600) return `${Math.floor(s/60)}m ago`;
+  if (s<86400) return `${Math.floor(s/3600)}h ago`; return new Date(parseInt(ts)*1000).toLocaleDateString();
+}
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function badgeClass(t) { return {buy:'g',sell:'r',transfer:'b',send:'b',receive:'g',approve:'y',create:'p',failed:'r'}[t]||''; }
+
+// ═══════════════════════════════════════════════════════
+//  API CALLS
+// ═══════════════════════════════════════════════════════
+async function fetchBalancesMulti(addrs) {
+  const out={};
+  for (let i=0;i<addrs.length;i+=20) {
+    try {
+      const d=await apiFetch({module:'account',action:'balancemulti',address:addrs.slice(i,i+20).join(','),tag:'latest'});
+      if (d?.status==='1'&&Array.isArray(d.result)) d.result.forEach(r=>{out[r.account.toLowerCase()]=r.balance;});
+    } catch(e) {}
+  }
+  return out;
+}
+const MAX_SYNC_PAGES=10;
+async function fetchTxPage(address,startblock,page,offset,sort,action) {
+  const d=await apiFetch({module:'account',action:action||'txlist',address,startblock:startblock||0,endblock:'99999999',page,offset,sort});
+  return d?.status==='1'&&Array.isArray(d.result)?d.result:[];
+}
+async function fetchTxList(address,startblock) {
+  try {
+    if (!startblock) return await fetchTxPage(address,0,1,S.settings.txDepth,'desc','txlist');
+    const out=[]; let page=1;
+    while (page<=MAX_SYNC_PAGES) {
+      const batch=await fetchTxPage(address,startblock,page,50,'desc','txlist');
+      out.push(...batch);
+      if (batch.length<50) break;
+      page++;
+    }
+    return out;
+  } catch(e){ return []; }
+}
+async function fetchTokenTx(address,startblock) {
+  try {
+    if (!startblock) return await fetchTxPage(address,0,1,S.settings.txDepth,'desc','tokentx');
+    const out=[]; let page=1;
+    while (page<=MAX_SYNC_PAGES) {
+      const batch=await fetchTxPage(address,startblock,page,50,'desc','tokentx');
+      out.push(...batch);
+      if (batch.length<50) break;
+      page++;
+    }
+    return out;
+  } catch(e){ return []; }
+}
+async function fetchBalanceSingle(address) {
+  try { const d=await apiFetch({module:'account',action:'balance',address,tag:'latest'}); return d?.status==='1'?d.result:null; } catch(e){return null;}
+}
+async function fetchTokenBalances(address) {
+  const key=address.toLowerCase();
+  const c=S.tokenCache.get(key);
+  if (c&&Date.now()-c.ts<TOKEN_CACHE_TTL) return c.data;
+  try { const d=await apiFetch({module:'account',action:'tokenlist',address}); const data=d?.status==='1'&&Array.isArray(d.result)?d.result:[]; S.tokenCache.set(key,{data,ts:Date.now()}); return data; } catch(e){return[];}
+}
+
+// ═══════════════════════════════════════════════════════
+//  CROSS-WALLET LINK DETECTION
+// ═══════════════════════════════════════════════════════
+function computeCrossLinks() {
+  const addrMap={};
+  S.wallets.forEach((w,i)=>{ addrMap[w.address.toLowerCase()]=i; });
+  const found=new Set();
+  for (const tx of S.transactions) {
+    const fi=addrMap[tx.from?.toLowerCase()]; const ti=addrMap[tx.to?.toLowerCase()];
+    if (fi!=null&&ti!=null&&fi!==ti) found.add(Math.min(fi,ti)+'_'+Math.max(fi,ti));
+  }
+  S.crossLinks=[...found].map(k=>{ const [a,b]=k.split('_').map(Number); return {idxA:a,idxB:b}; });
+  const el=document.getElementById('ds-links');
+  if (el) el.textContent=S.crossLinks.length;
+}
+
+// ═══════════════════════════════════════════════════════
+//  WHALE DETECTION
+// ═══════════════════════════════════════════════════════
+function isWhale(tx, wallet) {
+  const thresh = (wallet.whaleThreshold&&wallet.whaleThreshold>0) ? wallet.whaleThreshold : S.settings.whaleThreshold;
+  if (!thresh || thresh<=0) return false;
+  const plsVal = parseFloat(tx.value||0)/1e18;
+  return plsVal >= thresh;
+}
+
+// ═══════════════════════════════════════════════════════
+//  MIND MAP  (Canvas 2D, animated, draggable)
+// ═══════════════════════════════════════════════════════
+const mindMap = (() => {
+  let canvas, ctx, nodes=[], pulses=[], W=0, H=0, CX=0, CY=0;
+  let dragging=null, hovering=null, running=false, animId=null;
+  let showLabels=true, centerAngle=0;
+  let stars=[], onSelect=null;
+  let crossLinks=[];
+
+  function genStars(n) { return Array.from({length:n},()=>({fx:Math.random(),fy:Math.random(),r:Math.random()*1.2+.3,o:Math.random()*.35+.08})); }
+
+  function init(c, selectCb) {
+    canvas=c; ctx=canvas.getContext('2d'); onSelect=selectCb;
+    stars=genStars(90);
+    canvas.addEventListener('mousemove',onMove);
+    canvas.addEventListener('mousedown',onDown);
+    canvas.addEventListener('mouseup',onUp);
+    canvas.addEventListener('click',onClick);
+    canvas.addEventListener('dblclick',onDbl);
+    canvas.addEventListener('mouseleave',()=>{hovering=null;dragging=null;canvas.style.cursor='default';hideTooltip();});
+    canvas.addEventListener('touchstart',onTStart,{passive:true});
+    canvas.addEventListener('touchmove',onTMove,{passive:true});
+    canvas.addEventListener('touchend',onUp);
+    new ResizeObserver(resize).observe(canvas.parentElement);
+    resize();
+  }
+
+  function resize() {
+    const rect=canvas.parentElement.getBoundingClientRect();
+    W=canvas.width=rect.width; H=canvas.height=rect.height;
+    CX=W/2; CY=H/2;
+    layout(false);
+  }
+
+  function nodeRadius(w) {
+    const b=parseFloat(w.balance||0)/1e18;
+    if(b>=1e6)return 30; if(b>=1e5)return 26; if(b>=1e4)return 24; return 21;
+  }
+
+  function layout(keepUserPos=true) {
+    if (!nodes.length) return;
+    const n=nodes.length;
+    const r1=Math.min(W,H)*0.27;
+    const r2=Math.min(W,H)*0.41;
+    nodes.forEach((nd,i)=>{
+      if (keepUserPos&&nd.userPos) return;
+      const ring = n>8&&i>=7?2:1;
+      const inR = ring===1?Math.min(n,8):n-7;
+      const idx = ring===1?i:i-7;
+      const a = (idx/inR)*Math.PI*2 - Math.PI/2 + (ring===2?Math.PI/inR:0);
+      const r = ring===1?r1:r2;
+      nd.tx=CX+Math.cos(a)*r; nd.ty=CY+Math.sin(a)*r;
+      if (!nd.x) { nd.x=nd.tx; nd.y=nd.ty; }
+    });
+  }
+
+  function sync(wallets, selected, links) {
+    crossLinks=links||[];
+    const existing=new Map(nodes.map(n=>[n.wallet.id,n]));
+    nodes=wallets.map(w=>{
+      const e=existing.get(w.id);
+      if (e) { e.wallet=w; e.selected=selected?.id===w.id; return e; }
+      return { wallet:w, x:0,y:0,vx:0,vy:0,tx:0,ty:0, floatOff:Math.random()*Math.PI*2, floatSpd:.4+Math.random()*.5, pulseRing:0, userPos:false, selected:selected?.id===w.id };
+    });
+    layout(true);
+  }
+
+  function triggerPulse(walletId, type) {
+    const idx=nodes.findIndex(n=>n.wallet.id===walletId);
+    if (idx<0) return;
+    pulses.push({nodeIdx:idx,t:0,type});
+    nodes[idx].pulseRing=1;
+  }
+
+  function resetLayout() { nodes.forEach(n=>{ n.userPos=false; n.x=0; n.y=0; }); layout(false); }
+  function toggleLabels() { showLabels=!showLabels; }
+
+  function start() { if (running) return; running=true; resize(); loop(); }
+  function stop()  { running=false; if(animId){cancelAnimationFrame(animId);animId=null;} }
+
+  function loop() {
+    if (!running) return;
+    animId=requestAnimationFrame(loop);
+    update(); draw();
+  }
+
+  function update() {
+    const t=Date.now()/1000;
+    centerAngle+=.004;
+    nodes.forEach(nd=>{
+      if (nd===dragging) return;
+      const dx=nd.tx-nd.x, dy=nd.ty-nd.y;
+      nd.vx=(nd.vx+dx*.06)*.82; nd.vy=(nd.vy+dy*.06)*.82;
+      const f=Math.sin(t*nd.floatSpd+nd.floatOff)*5;
+      nd.x+=nd.vx; nd.y+=nd.vy+(f-(nd._lf||0))*.12;
+      nd._lf=f;
+      if (nd.pulseRing>0) nd.pulseRing=Math.max(0,nd.pulseRing-.013);
+    });
+    pulses=pulses.filter(p=>{ p.t+=.016; return p.t<1; });
+  }
+
+  function draw() {
+    ctx.clearRect(0,0,W,H);
+    drawBg(); drawConnections(); drawCrossLinks(); drawPulses(); drawCenter(); nodes.forEach(drawNode);
+  }
+
+  function drawBg() {
+    // Star field
+    stars.forEach(s=>{
+      ctx.beginPath(); ctx.arc(s.fx*W,s.fy*H,s.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(200,220,235,${s.o})`; ctx.fill();
+    });
+    // Subtle dot grid
+    ctx.fillStyle='rgba(26,53,80,.45)';
+    for (let gx=30;gx<W;gx+=35) for (let gy=30;gy<H;gy+=35) { ctx.beginPath(); ctx.arc(gx,gy,.8,0,Math.PI*2); ctx.fill(); }
+  }
+
+  function drawConnections() {
+    nodes.forEach(nd=>{
+      ctx.save();
+      ctx.setLineDash([3,7]);
+      ctx.lineDashOffset = -(Date.now()/60%100); // flowing dashes
+      ctx.beginPath(); ctx.moveTo(CX,CY); ctx.lineTo(nd.x,nd.y);
+      ctx.strokeStyle=nd.selected?'rgba(0,170,255,.55)':nd.wallet.hasActivity?'rgba(0,255,136,.4)':'rgba(26,53,80,.7)';
+      ctx.lineWidth=nd.selected?2:1.2; ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  function drawCrossLinks() {
+    crossLinks.forEach(lk=>{
+      const a=nodes[lk.idxA], b=nodes[lk.idxB];
+      if (!a||!b) return;
+      ctx.save();
+      ctx.setLineDash([2,5]);
+      ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y);
+      ctx.strokeStyle='rgba(160,80,255,.55)'; ctx.lineWidth=1.5; ctx.stroke();
+      // Small purple dots at endpoints
+      [a,b].forEach(nd=>{ ctx.beginPath(); ctx.arc(nd.x,nd.y,3,0,Math.PI*2); ctx.fillStyle='rgba(160,80,255,.6)'; ctx.fill(); });
+      ctx.restore();
+    });
+  }
+
+  function drawPulses() {
+    const colors={buy:'#00ff88',sell:'#ff3055',transfer:'#00aaff',receive:'#00e5d4',send:'#00aaff',approve:'#ffd700',create:'#a050ff',contract:'#ff8800',failed:'#ff3055'};
+    pulses.forEach(p=>{
+      const nd=nodes[p.nodeIdx]; if (!nd) return;
+      const ease=1-(1-p.t)**2;
+      const x=CX+(nd.x-CX)*ease, y=CY+(nd.y-CY)*ease;
+      const col=colors[p.type]||'#00aaff';
+      const grad=ctx.createRadialGradient(x,y,0,x,y,9);
+      grad.addColorStop(0,col); grad.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.beginPath(); ctx.arc(x,y,9,0,Math.PI*2); ctx.fillStyle=grad; ctx.fill();
+    });
+  }
+
+  function drawCenter() {
+    const r=38, t=Date.now()/1000;
+    // Rotating orbit dots
+    ctx.save(); ctx.translate(CX,CY); ctx.rotate(centerAngle);
+    for (let i=0;i<6;i++) {
+      const a=(i/6)*Math.PI*2;
+      const rd=r*1.55;
+      ctx.beginPath(); ctx.arc(Math.cos(a)*rd,Math.sin(a)*rd,2.5,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,32,112,${.2+i/6*.35})`; ctx.fill();
+    }
+    ctx.restore();
+    // Pulsing halo
+    const hr=r+6+Math.sin(t*1.6)*4;
+    const halo=ctx.createRadialGradient(CX,CY,r,CX,CY,hr+12);
+    halo.addColorStop(0,'rgba(255,32,112,.18)'); halo.addColorStop(1,'transparent');
+    ctx.beginPath(); ctx.arc(CX,CY,hr+12,0,Math.PI*2); ctx.fillStyle=halo; ctx.fill();
+    // Body
+    const bg=ctx.createRadialGradient(CX-10,CY-10,0,CX,CY,r);
+    bg.addColorStop(0,'#1a3040'); bg.addColorStop(1,'#07101a');
+    ctx.beginPath(); ctx.arc(CX,CY,r,0,Math.PI*2); ctx.fillStyle=bg; ctx.fill();
+    ctx.strokeStyle='#ff2070'; ctx.lineWidth=1.5; ctx.stroke();
+    // Portfolio value in center
+    const usd=portfolioUsd();
+    ctx.fillStyle='#ff2070'; ctx.font='bold 9px Orbitron,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('PULSE', CX, CY-9);
+    ctx.fillStyle='rgba(255,32,112,.55)'; ctx.font='7px Orbitron,sans-serif';
+    ctx.fillText('NETWORK', CX, CY+1);
+    if (usd) { ctx.fillStyle='#00ff88'; ctx.font='8px JetBrains Mono,monospace'; ctx.fillText(fmtUsd(usd), CX, CY+13); }
+    ctx.textBaseline='alphabetic';
+  }
+
+  function drawNode(nd) {
+    const {x,y,wallet,selected,pulseRing}=nd;
+    const r=nodeRadius(wallet);
+    const isHov=hovering===nd;
+    const tag=TAG_STYLES[wallet.tag];
+
+    // Activity glow
+    if (pulseRing>0||wallet.hasActivity) {
+      const gr=ctx.createRadialGradient(x,y,r,x,y,r+18+pulseRing*16);
+      gr.addColorStop(0,'rgba(0,255,136,.22)'); gr.addColorStop(1,'transparent');
+      ctx.beginPath(); ctx.arc(x,y,r+22,0,Math.PI*2); ctx.fillStyle=gr; ctx.fill();
+    }
+    // Pulse ring
+    if (pulseRing>0) {
+      ctx.beginPath(); ctx.arc(x,y,r+4+pulseRing*22,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(0,255,136,${pulseRing*.65})`; ctx.lineWidth=2; ctx.stroke();
+    }
+    // Error ring
+    if ((wallet.consecutiveErrors||0)>=3) {
+      const ep=(Math.sin(Date.now()/280)+1)/2;
+      ctx.beginPath(); ctx.arc(x,y,r+4,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(255,48,85,${.3+ep*.45})`; ctx.lineWidth=2; ctx.stroke();
+    }
+    // Tag glow ring
+    if (tag) {
+      ctx.beginPath(); ctx.arc(x,y,r+3,0,Math.PI*2);
+      ctx.strokeStyle=tag.color+'80'; ctx.lineWidth=2; ctx.stroke();
+    }
+    // Selected ring
+    if (selected) {
+      ctx.save(); ctx.setLineDash([4,3]);
+      ctx.beginPath(); ctx.arc(x,y,r+9,0,Math.PI*2);
+      ctx.strokeStyle='rgba(0,170,255,.9)'; ctx.lineWidth=2.5; ctx.stroke();
+      ctx.restore();
+    }
+    // Body
+    const dr=isHov?3:0;
+    const bg=ctx.createRadialGradient(x-r*.3,y-r*.3,0,x,y,r+dr);
+    bg.addColorStop(0,'#172a3a'); bg.addColorStop(1,'#081420');
+    ctx.beginPath(); ctx.arc(x,y,r+dr,0,Math.PI*2); ctx.fillStyle=bg; ctx.fill();
+    const border=wallet.hasActivity?'#00ff88':(wallet.consecutiveErrors||0)>=3?'#ff3055':selected?'#00aaff':isHov?'#254d6e':'#1a3550';
+    ctx.strokeStyle=border; ctx.lineWidth=selected||isHov?2:1.5; ctx.stroke();
+
+    // Initial
+    ctx.fillStyle='#c5dae8'; ctx.font=`bold ${Math.floor(r*.55)}px JetBrains Mono,monospace`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText((wallet.name||'?')[0].toUpperCase(),x,y);
+
+    // Labels
+    if (showLabels) {
+      const lbl=wallet.name.length>12?wallet.name.slice(0,11)+'…':wallet.name;
+      ctx.font='10px JetBrains Mono,monospace'; ctx.fillStyle='#c5dae8';
+      ctx.textBaseline='top';
+      ctx.fillText(lbl,x,y+r+dr+4);
+      if (wallet.balance!=null) {
+        ctx.font='9px JetBrains Mono,monospace'; ctx.fillStyle='#00aaff';
+        ctx.fillText(fmtPls(wallet.balance,true),x,y+r+dr+16);
+      }
+      if (wallet.tag) {
+        ctx.font='8px JetBrains Mono,monospace'; ctx.fillStyle=tag?.color||'#6e90a8';
+        ctx.fillText((tag?.icon||'')+' '+wallet.tag,x,y+r+dr+(wallet.balance!=null?28:16));
+      }
+    }
+    ctx.textBaseline='alphabetic';
+  }
+
+  // ── Interaction ──
+  function getPos(e) {
+    const r=canvas.getBoundingClientRect();
+    return {x:e.clientX-r.left,y:e.clientY-r.top};
+  }
+  function hitTest(x,y) { for (let i=nodes.length-1;i>=0;i--) { const n=nodes[i],r=nodeRadius(n.wallet)+6; if((x-n.x)**2+(y-n.y)**2<=r**2) return n; } return null; }
+
+  function showTooltip(nd,x,y) {
+    const el=document.getElementById('map-tooltip');
+    const w=nd.wallet;
+    const usd=plsToUsd(w.balance);
+    const txs=S.transactions.filter(t=>t._walletId===w.id);
+    const lastTx=txs[0];
+    el.innerHTML=`
+      <div style="font-family:var(--font-hud);font-size:9px;letter-spacing:2px;color:var(--text3);margin-bottom:6px">${esc(w.name)}</div>
+      <div style="font-size:9px;color:var(--text3);margin-bottom:5px">${shortAddr(w.address)}</div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:3px"><span style="color:var(--text3);font-size:9px">Balance</span><span style="color:var(--blue);font-size:10px;font-weight:600">${w.balance!=null?fmtPls(w.balance):'—'}</span></div>
+      ${usd?`<div style="display:flex;justify-content:space-between;margin-bottom:3px"><span style="color:var(--text3);font-size:9px">USD Value</span><span style="color:var(--green);font-size:9px">${fmtUsd(usd)}</span></div>`:''}
+      <div style="display:flex;justify-content:space-between;margin-bottom:3px"><span style="color:var(--text3);font-size:9px">Transactions</span><span style="color:var(--text);font-size:9px">${w.txCount||0}</span></div>
+      ${lastTx?`<div style="display:flex;justify-content:space-between"><span style="color:var(--text3);font-size:9px">Last Active</span><span style="color:var(--text2);font-size:9px">${timeAgo(lastTx.timeStamp)}</span></div>`:''}
+      ${w.tag?`<div style="margin-top:5px"><span class="tag-pill" style="background:${TAG_STYLES[w.tag]?.bg||'transparent'};color:${TAG_STYLES[w.tag]?.color||'inherit'};border:1px solid ${TAG_STYLES[w.tag]?.color||'transparent'}">${TAG_STYLES[w.tag]?.icon||''} ${w.tag}</span></div>`:''}
+    `;
+    // Position tooltip avoiding edges
+    let tx=x+14, ty=y-10;
+    if (tx+200>W) tx=x-210;
+    if (ty+140>H) ty=y-140;
+    el.style.left=tx+'px'; el.style.top=ty+'px'; el.style.display='block';
+  }
+  function hideTooltip() { document.getElementById('map-tooltip').style.display='none'; }
+
+  function onMove(e) {
+    const {x,y}=getPos(e);
+    if (dragging) { dragging.x=x;dragging.y=y;dragging.tx=x;dragging.ty=y;dragging.userPos=true;canvas.style.cursor='grabbing'; return; }
+    const hit=hitTest(x,y); hovering=hit;
+    canvas.style.cursor=hit?'pointer':'default';
+    if (hit) showTooltip(hit,x,y); else hideTooltip();
+  }
+  function onDown(e) { const {x,y}=getPos(e); const hit=hitTest(x,y); if(hit){dragging=hit;canvas.style.cursor='grabbing';} }
+  function onUp() { dragging=null; }
+  function onClick(e) { const {x,y}=getPos(e); const hit=hitTest(x,y); if(hit&&onSelect) onSelect(hit.wallet); }
+  function onDbl(e) { const {x,y}=getPos(e); const hit=hitTest(x,y); if(hit){showView('feed',document.querySelectorAll('.nav-btn')[1]);selectWalletById(hit.wallet.id);} }
+  function onTStart(e) { if(e.touches.length) onDown({clientX:e.touches[0].clientX,clientY:e.touches[0].clientY}); }
+  function onTMove(e) { if(e.touches.length) onMove({clientX:e.touches[0].clientX,clientY:e.touches[0].clientY}); }
+
+  return { init, sync, triggerPulse, start, stop, resetLayout, toggleLabels };
+})();
+
+// ═══════════════════════════════════════════════════════
+//  POLLING
+// ═══════════════════════════════════════════════════════
+async function pollAll(manual=false) {
+  if (!S.wallets.length) return;
+  if (S.pollBusy) return;
+  if (!manual&&document.hidden) return;
+  S.pollBusy=true;
+  setDot('busy');
+  clearTimeout(pollWatchdog);
+  // Hard watchdog: never leave the header stuck on "Fetching…" if a request hangs.
+  pollWatchdog=setTimeout(()=>{
+    console.warn('pollAll watchdog: forcing reset');
+    S.pollBusy=false;
+    setDot('idle');
+    document.getElementById('last-txt').textContent='↻ '+new Date().toLocaleTimeString()+' (stalled)';
+  },120000);
+  try {
+    // Batch balance fetch
+    const balMap=await fetchBalancesMulti(S.wallets.map(w=>w.address));
+    let balChanged=false;
+    S.wallets.forEach(w=>{ const b=balMap[w.address.toLowerCase()]; if(b!=null&&b!==w.balance){w.balance=b;balChanged=true;} });
+    // Parallel wallet polling
+    for (let i=0;i<S.wallets.length;i+=MAX_PARALLEL)
+      await Promise.allSettled(S.wallets.slice(i,i+MAX_PARALLEL).map(pollWallet));
+    computeCrossLinks();
+    syncMindMap();
+    if (balChanged) mark({wallets:true});
+    mark({dash:true,stats:true});
+    scheduleSave();
+    fetchPrice();
+  } catch(e) { console.warn('pollAll:',e.message); }
+  finally {
+    clearTimeout(pollWatchdog);
+    S.pollBusy=false;
+    setDot('idle');
+    document.getElementById('last-wrap').style.display='';
+    document.getElementById('last-txt').textContent='↻ '+new Date().toLocaleTimeString();
+  }
+}
+
+async function pollWallet(w) {
+  try {
+    const start=w.lastBlock>0?w.lastBlock+1:0;
+    const [txs,tokenTxs]=await Promise.all([fetchTxList(w.address,start),fetchTokenTx(w.address,start)]);
+    const byHash=new Map();
+    txs.forEach(tx=>byHash.set(tx.hash,{...tx,_tokens:[]}));
+    tokenTxs.forEach(t=>{ if(byHash.has(t.hash))byHash.get(t.hash)._tokens.push(t); else byHash.set(t.hash,{...t,_tokens:[t]}); });
+    let newCount=0,maxBlock=w.lastBlock,minBlock=w.lastBlock;
+    for (const [,tx] of byHash) {
+      const bn=parseInt(tx.blockNumber||0); if(bn>maxBlock)maxBlock=bn; if(bn<minBlock)minBlock=bn;
+      if (S.seenHashes.has(tx.hash)) continue;
+      S.seenHashes.add(tx.hash);
+      const cls=classify(tx,w.address);
+      const whale=isWhale(tx,w);
+      const rich={...tx,_walletId:w.id,_walletName:w.name||shortAddr(w.address),_walletAddr:w.address,_type:cls.type,_label:cls.label,_icon:cls.icon,_isNew:true,_whale:whale};
+      S.newTxQueue.push(rich);
+      S.transactions.unshift(rich);
+      if (S.transactions.length>MAX_TX_MEM) S.transactions.length=MAX_TX_MEM;
+      newCount++; S.stats.totalTx++;S.stats.newActivity++;
+    }
+    if (S.seenHashes.size>MAX_SEEN) { const a=[...S.seenHashes]; S.seenHashes=new Set(a.slice(a.length-MAX_SEEN)); }
+    // If we hit the page cap, rewind to the oldest block we saw so the
+    // next poll continues there instead of jumping past unwatched txs.
+    const capped = txs.length>=50 || tokenTxs.length>=50;
+    if (capped && minBlock<w.lastBlock) w.lastBlock=Math.max(0,minBlock-1);
+    else if (maxBlock>w.lastBlock) w.lastBlock=maxBlock;
+    if (newCount>0) {
+      w.txCount=(w.txCount||0)+newCount;
+      setActivity(w,true);
+      mark({feed:true,wallets:true,stats:true});
+      S.newTxQueue.slice(-newCount).forEach(tx=>{ maybeAlert(tx,w); mindMap.triggerPulse(w.id,tx._type); });
+    }
+    w.consecutiveErrors=0; updateErrBanner();
+  } catch(e) { w.consecutiveErrors=(w.consecutiveErrors||0)+1; console.warn(`poll[${w.name}]:`,e.message); updateErrBanner(); mark({wallets:true}); }
+}
+
+function setActivity(w,on) {
+  clearTimeout(w.activityTimer); w.hasActivity=on;
+  if (on) w.activityTimer=setTimeout(()=>{ w.hasActivity=false; mark({wallets:true}); syncMindMap(); },6000);
+}
+
+function syncMindMap() {
+  if (S.activeView!=='dash') return;
+  mindMap.sync(S.wallets,S.selectedWallet,S.crossLinks);
+}
+
+// ═══════════════════════════════════════════════════════
+//  ALERTS / NOTIFICATIONS
+// ═══════════════════════════════════════════════════════
+function maybeAlert(tx, wallet) {
+  const s=S.settings;
+  const typeMap={buy:s.notifBuy,sell:s.notifSell,transfer:s.notifTransfer,send:s.notifTransfer,receive:s.notifTransfer,approve:s.notifApprove,create:s.notifCreate,contract:s.notifContract};
+  const shouldAlert=typeMap[tx._type]||(tx._whale&&s.notifWhale);
+  if (!shouldAlert) return;
+  const val=txValueLabel(tx);
+  const type=tx._whale?'whale':tx._type;
+
+  // Log to alert history
+  const entry={id:Date.now(),ts:Date.now(),type:tx._type,walletName:tx._walletName,walletId:tx._walletId,label:tx._whale?`🐋 WHALE: ${tx._label}`:tx._label,value:val,hash:tx.hash,icon:tx._icon,whale:tx._whale};
+  S.alertLog.unshift(entry);
+  if (S.alertLog.length>1000) S.alertLog.length=1000;
+  S.stats.alertsSent++;
+  // Update badge
+  updateAlertBadge();
+
+  toast(tx._type, `${tx._whale?'🐋':''}${tx._icon} ${tx._walletName}`, val, tx.hash);
+  playSound(tx._whale?'whale':tx._type);
+  if (Notification.permission==='granted')
+    new Notification('PulseTrack: '+tx._walletName,{body:`${tx._icon} ${tx._label} · ${val}`,tag:tx.hash});
+}
+
+function updateAlertBadge() {
+  const badge=document.getElementById('alert-badge');
+  if (!badge) return;
+  const unread=S.alertLog.length;
+  if (unread>0&&S.activeView!=='alerts') { badge.style.display=''; badge.textContent=unread>99?'99+':unread; }
+  else badge.style.display='none';
+}
+
+function clearAlerts() { S.alertLog=[]; renderAlertLog(); updateAlertBadge(); scheduleSave(); }
+
+// ═══════════════════════════════════════════════════════
+//  ERROR BANNER
+// ═══════════════════════════════════════════════════════
+function updateErrBanner() {
+  const errored=S.wallets.filter(w=>(w.consecutiveErrors||0)>=3);
+  const el=document.getElementById('err-banner');
+  if (errored.length) { el.classList.add('on'); document.getElementById('err-txt').textContent=`API errors on: ${errored.map(w=>w.name).join(', ')} — check key or network`; }
+  else el.classList.remove('on');
+}
+function dismissErr() { S.wallets.forEach(w=>w.consecutiveErrors=0); document.getElementById('err-banner').classList.remove('on'); }
+
+// ═══════════════════════════════════════════════════════
+//  RENDER BATCHING
+// ═══════════════════════════════════════════════════════
+function mark(d={},forceFF=false) {
+  Object.assign(S.dirty,d);
+  if (forceFF) S.forceFullFeed=true;
+  if (S.rafPending) return;
+  S.rafPending=true;
+  requestAnimationFrame(()=>{
+    S.rafPending=false;
+    const d2={...S.dirty}; S.dirty={feed:false,wallets:false,stats:false,dash:false};
+    if (d2.wallets) renderWallets();
+    if (d2.feed)    renderFeed();
+    if (d2.stats || d2.dash) renderDashStats();
+    if (d2.dash && S.activeView==='dash') renderDashPanel(S.selectedWallet);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDER: WALLETS
+// ═══════════════════════════════════════════════════════
+function renderWallets() {
+  const list=document.getElementById('wallet-list');
+  document.getElementById('wallet-count').textContent=S.wallets.length;
+  if (!S.wallets.length) { list.innerHTML=`<div style="color:var(--text3);font-size:10px;padding:18px;text-align:center;line-height:2">No wallets tracked.<br>Click <b>+ Add</b> to start.</div>`; return; }
+  const existing={};
+  list.querySelectorAll('.wcard[data-id]').forEach(el=>{ existing[el.dataset.id]=el; });
+  const frag=document.createDocumentFragment();
+  S.wallets.forEach(w=>{
+    const cls=['wcard',S.selectedWallet?.id===w.id?'active':'',w.hasActivity?'has-act':'',w.consecutiveErrors>=3?'err':''].filter(Boolean).join(' ');
+    const tag=TAG_STYLES[w.tag];
+    const inner=`
+      <div class="wcard-btns">
+        <div class="ibtn copy" title="Copy address" onclick="copyAddr('${w.address}',event)">⎘</div>
+        <div class="ibtn edit" title="Rename" onclick="startRename(${w.id},event)">✎</div>
+        <div class="ibtn" title="Remove" onclick="removeWallet(${w.id},event)">✕</div>
+      </div>
+      <div class="wcard-name" id="wname-${w.id}">${esc(w.name)}</div>
+      <div class="wcard-addr" title="${w.address}">${w.address}</div>
+      <div class="wcard-foot">
+        <div class="wcard-bal">${w.balance!=null?fmtPls(w.balance):'···'}</div>
+        <div class="wcard-meta">
+          ${w.tag?`<span class="tag-pill" style="background:${tag?.bg||'transparent'};color:${tag?.color||'inherit'};border:1px solid ${tag?.color||'transparent'}">${tag?.icon||''} ${w.tag}</span>`:''}
+          <span class="wcard-txc">${w.txCount||0} tx${(w.consecutiveErrors||0)>=3?' ⚠':''}</span>
+        </div>
+      </div>`;
+    let card=existing[w.id];
+    if (card) { card.className=cls; card.innerHTML=inner; }
+    else { card=document.createElement('div'); card.className=cls; card.dataset.id=w.id; card.innerHTML=inner; card.addEventListener('click',()=>selectWallet(w)); }
+    frag.appendChild(card);
+  });
+  list.innerHTML=''; list.appendChild(frag);
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDER: FEED  (incremental prepend + full rebuild)
+// ═══════════════════════════════════════════════════════
+function renderFeed() {
+  if (S.activeView!=='feed') { S.newTxQueue=[]; return; }
+  const feed=document.getElementById('activity-feed');
+  const empty=document.getElementById('feed-empty');
+  const force=S.forceFullFeed; S.forceFullFeed=false;
+  const filterChanged=feed.dataset.filter!==S.activeFilter;
+  const walletChanged=feed.dataset.wallet!==String(S.selectedWallet?.id??'');
+  const searchChanged=feed.dataset.search!==S.searchQuery;
+  if (force||filterChanged||walletChanged||searchChanged) { S.newTxQueue=[]; buildFeedFull(feed,empty); return; }
+  const pending=S.newTxQueue.splice(0);
+  const toShow=pending.filter(filterTx);
+  if (!toShow.length) return;
+  const wasTop=feed.scrollTop<60, prevH=feed.scrollHeight, prevT=feed.scrollTop;
+  if (empty) empty.style.display='none';
+  const frag=document.createDocumentFragment();
+  for (let i=toShow.length-1;i>=0;i--) frag.insertBefore(buildCard(toShow[i]),frag.firstChild);
+  const first=feed.querySelector('.txc,.load-more');
+  if (first) feed.insertBefore(frag,first); else feed.appendChild(frag);
+  const cards=feed.querySelectorAll('.txc');
+  if (cards.length>FEED_CAP) { for(let i=FEED_CAP;i<cards.length;i++) cards[i].remove(); }
+  if (!wasTop) feed.scrollTop=prevT+(feed.scrollHeight-prevH);
+}
+
+function filterTx(tx) {
+  if (S.selectedWallet&&tx._walletId!==S.selectedWallet.id) return false;
+  if (S.activeFilter!=='all'&&tx._type!==S.activeFilter) return false;
+  if (S.searchQuery) {
+    const q=S.searchQuery.toLowerCase();
+    return tx.hash.toLowerCase().includes(q)||tx.from?.toLowerCase().includes(q)||tx.to?.toLowerCase().includes(q)||tx._walletName.toLowerCase().includes(q)||(tx._tokens||[]).some(t=>(t.tokenSymbol||'').toLowerCase().includes(q));
+  }
+  return true;
+}
+
+function buildFeedFull(feed, empty) {
+  let txs=S.transactions.filter(filterTx);
+  feed.dataset.filter=S.activeFilter;
+  feed.dataset.wallet=String(S.selectedWallet?.id??'');
+  feed.dataset.search=S.searchQuery;
+  if (!txs.length) {
+    feed.innerHTML='';
+    if (empty) { empty.style.display='flex'; empty.querySelector('div:nth-child(2)').textContent=S.transactions.length===0?'Awaiting chain activity…':`No transactions match filter`; }
+    return;
+  }
+  if (empty) empty.style.display='none';
+  const frag=document.createDocumentFragment();
+  txs.slice(0,FEED_CAP).forEach(tx=>frag.appendChild(buildCard(tx)));
+  if (txs.length>FEED_CAP) { const m=document.createElement('div'); m.className='load-more'; m.textContent=`↓ ${txs.length-FEED_CAP} older not shown`; frag.appendChild(m); }
+  feed.innerHTML=''; feed.appendChild(frag);
+}
+
+function buildCard(tx) {
+  const val=txValueLabel(tx);
+  const vc=['buy','receive'].includes(tx._type)?'pos':['sell','failed'].includes(tx._type)?'neg':'neu';
+  const isNew=tx._isNew; if(tx._isNew)tx._isNew=false;
+  const el=document.createElement('div');
+  el.className=`txc type-${tx._type}${isNew?' new':''}${tx._whale?' whale':''}`;
+  el.dataset.ts=tx.timeStamp;
+  el.innerHTML=`
+    <div class="txc-icon">${tx._icon}</div>
+    <div class="txc-body">
+      <div class="txc-top">
+        <span class="txc-type">${tx._label}</span>
+        <span class="txc-wtag">${esc(tx._walletName)}</span>
+        ${tx._whale?'<span class="whale-badge">🐋 WHALE</span>':''}
+      </div>
+      <div class="txc-det">From: ${shortAddr(tx.from)}${tx.to?' → '+shortAddr(tx.to):' → New Contract'}</div>
+      ${tx._tokens?.length?`<div class="tok-pills">${tx._tokens.slice(0,3).map(t=>`<span class="tok-pill">${esc(t.tokenSymbol||'?')}</span>`).join('')}</div>`:''}
+      <div class="txc-hash"><a href="${explorerBase()}/tx/${tx.hash}" target="_blank" onclick="event.stopPropagation()">${tx.hash.slice(0,20)}…</a></div>
+    </div>
+    <div class="txc-right"><div class="txc-val ${vc}">${val}</div><div class="txc-time">${timeAgo(tx.timeStamp)}</div></div>`;
+  el.addEventListener('click',()=>openTxModal(tx.hash));
+  return el;
+}
+
+function refreshTimestamps() { const cards=document.querySelectorAll('[data-ts]'); if(!cards.length)return; cards.forEach(el=>{ const t=el.querySelector('.txc-time'); if(t)t.textContent=timeAgo(el.dataset.ts); }); }
+
+// ═══════════════════════════════════════════════════════
+//  RENDER: STATS (unified)
+// ═══════════════════════════════════════════════════════
+function renderDashStats() {
+  const totalPls=S.wallets.reduce((s,w)=>s+(w.balance?parseFloat(w.balance)/1e18:0),0);
+  const txs24h=S.transactions.filter(t=>Date.now()/1000-parseInt(t.timeStamp)<86400).length;
+  document.getElementById('ds-portfolio').textContent=fmtPls((totalPls*1e18).toString(),true);
+  document.getElementById('ds-wallets').textContent=S.wallets.length;
+  document.getElementById('ds-txns').textContent=S.stats.totalTx;
+  document.getElementById('ds-24h').textContent=txs24h;
+  document.getElementById('ds-links').textContent=S.crossLinks.length;
+  const usd=portfolioUsd();
+  document.getElementById('ds-usd').textContent=usd?fmtUsd(usd):'$— USD';
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDER: ALERT LOG
+// ═══════════════════════════════════════════════════════
+function renderAlertLog() {
+  const container=document.getElementById('alert-list');
+  const ftype=document.getElementById('alert-filter')?.value||'all';
+  let log=ftype==='all'?S.alertLog:S.alertLog.filter(a=>a.type===ftype);
+  if (!log.length) { container.innerHTML=`<div class="feed-empty"><div class="feed-empty-icon">🔕</div><div style="font-size:11px">No alerts${ftype!=='all'?' of type '+ftype:''}</div></div>`; return; }
+  const vc=t=>['buy','receive'].includes(t)?'pos':['sell','failed'].includes(t)?'neg':'neu';
+  container.innerHTML=log.slice(0,300).map(a=>`
+    <div class="alert-row type-${a.type}" onclick="if('${a.hash}')openTxModal('${a.hash}')">
+      <div class="alert-time">${new Date(a.ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</div>
+      <div class="alert-icon">${a.icon}</div>
+      <div class="alert-body"><div class="alert-wallet">${esc(a.walletName)}</div><div class="alert-detail">${esc(a.label)}</div></div>
+      <div class="alert-val ${vc(a.type)}">${esc(a.value)}</div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDER: SUMMARY
+// ═══════════════════════════════════════════════════════
+function renderSummary() {
+  const container=document.getElementById('v-summary');
+  const txs=S.selectedWallet?S.transactions.filter(t=>t._walletId===S.selectedWallet.id):S.transactions;
+  const TC={},WC={};
+  txs.forEach(t=>{ TC[t._type]=(TC[t._type]||0)+1; WC[t._walletName]=(WC[t._walletName]||0)+1; });
+  const hourly=new Array(24).fill(0), daily=new Array(30).fill(0);
+  const now=Date.now()/1000;
+  txs.forEach(t=>{ const a=now-parseInt(t.timeStamp); if(a<86400)hourly[23-Math.floor(a/3600)]++; if(a<30*86400)daily[29-Math.floor(a/86400)]++; });
+  const maxH=Math.max(...hourly,1),maxD=Math.max(...daily,1);
+  const tColors={buy:'var(--green)',sell:'var(--red)',transfer:'var(--blue)',send:'var(--blue)',receive:'var(--teal)',approve:'var(--yellow)',create:'var(--purple)',contract:'var(--orange)',failed:'var(--red)'};
+  const barRows=(entries,tot)=>entries.sort((a,b)=>b[1]-a[1]).slice(0,8).map(([l,c])=>`<div class="bar-row"><div class="bar-lbl" title="${l}">${l}</div><div class="bar-track"><div class="bar-fill" style="width:${(c/(tot||1)*100).toFixed(1)}%;background:${tColors[l]||'var(--blue)'}"></div></div><div class="bar-cnt">${c}</div></div>`).join('');
+  const total=S.wallets.reduce((s,w)=>s+(w.balance?parseFloat(w.balance)/1e18:0),0);
+  container.innerHTML=`
+    <div class="chart-card" style="min-width:100%;flex-basis:100%">
+      <div class="chart-title">24-Hour Activity</div>
+      <div class="bar-chart-h">${hourly.map((v,i)=>`<div class="bar-col" title="${v} tx at ${24-i}h ago" style="height:${Math.max(3,(v/maxH)*100)}%;background:var(--blue);opacity:${v?.7:.15}"></div>`).join('')}</div>
+      <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--text3);margin-top:3px"><span>24h ago</span><span>now</span></div>
+    </div>
+    <div class="chart-card" style="min-width:100%;flex-basis:100%">
+      <div class="chart-title">30-Day Activity Heatmap</div>
+      <div class="hmap">${daily.map((v,i)=>{ const op=v?Math.min(.9,v/maxD*.7+.2):.08; return `<div class="hmap-cell" title="${v} tx ${30-i}d ago" style="background:var(--blue);opacity:${op}"></div>`; }).join('')}</div>
+      <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--text3);margin-top:4px"><span>30d ago</span><span>today</span></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Transaction Types</div>
+      ${Object.keys(TC).length?barRows(Object.entries(TC),txs.length):'<div style="color:var(--text3);font-size:10px">No data</div>'}
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">By Wallet</div>
+      ${Object.keys(WC).length?barRows(Object.entries(WC),txs.length):'<div style="color:var(--text3);font-size:10px">No data</div>'}
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Portfolio Overview</div>
+      <div class="info-row"><span class="ik">Total PLS</span><span class="iv" style="color:var(--blue)">${fmtPls((total*1e18).toString())}</span></div>
+      <div class="info-row"><span class="ik">USD Value</span><span class="iv" style="color:var(--green)">${fmtUsd(portfolioUsd())}</span></div>
+      <div class="info-row"><span class="ik">PLS Price (WPLS quote)</span><span class="iv">${S.priceCache.usd?'$'+S.priceCache.usd.toFixed(6):'—'}</span></div>
+      <div class="info-row" style="color:var(--text3);font-size:9px">* WPLS is the 1:1 wrapped pulse; native PLS can trade at a different price.</div>
+      <div class="info-row"><span class="ik">Wallets</span><span class="iv">${S.wallets.length}</span></div>
+      <div class="info-row"><span class="ik">Total Txns</span><span class="iv">${txs.length}</span></div>
+      <div class="info-row"><span class="ik">Cross-Links</span><span class="iv">${S.crossLinks.length} wallet pairs</span></div>
+      <div class="info-row"><span class="ik">Session Alerts</span><span class="iv">${S.stats.alertsSent}</span></div>
+      <div class="info-row"><span class="ik">Queue Depth</span><span class="iv">${Queue.depth}</span></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Whale Activity</div>
+      ${txs.filter(t=>t._whale).length?txs.filter(t=>t._whale).slice(0,10).map(tx=>`
+        <div class="recent-tx" onclick="openTxModal('${tx.hash}')">
+          <span>${tx._icon}</span>
+          <div style="flex:1;min-width:0"><div style="font-size:10px;font-weight:600;color:var(--yellow)">🐋 ${tx._walletName}</div><div style="font-size:9px;color:var(--text2)">${tx._label} · ${timeAgo(tx.timeStamp)}</div></div>
+          <div style="font-size:10px;color:var(--green);text-align:right">${fmtPls(tx.value)}</div>
+        </div>`).join(''):'<div style="color:var(--text3);font-size:10px">No whale transactions detected</div>'}
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDER: DASHBOARD PANEL
+// ═══════════════════════════════════════════════════════
+async function renderDashPanel(w) {
+  // Cache key: include tx count so panel refreshes when new transactions arrive
+  const key = w
+    ? String(w.id)+'|'+w.balance+'|'+(w.txCount||0)
+    : 'null|'+S.transactions.length;
+  if (renderDashPanel._lastKey === key) return;
+  renderDashPanel._lastKey = key;
+  const panel=document.getElementById('dash-detail');
+  const actions=document.getElementById('dpanel-actions');
+  document.querySelector('.dpanel-title').textContent=w?'Wallet Detail':'Network Overview';
+  if (!w) {
+    actions.innerHTML='';
+    const recent=S.transactions.slice(0,5);
+    const total=S.wallets.reduce((s,x)=>s+(x.balance?parseFloat(x.balance)/1e18:0),0);
+    panel.innerHTML=`
+      <div class="sub-title">Network Stats</div>
+      <div class="net-stat-row"><span class="net-stat-k">Total Portfolio</span><span class="net-stat-v" style="color:var(--blue)">${fmtPls((total*1e18).toString())}</span></div>
+      <div class="net-stat-row"><span class="net-stat-k">USD Value</span><span class="net-stat-v" style="color:var(--green)">${fmtUsd(portfolioUsd())}</span></div>
+      <div class="net-stat-row"><span class="net-stat-k">Wallets Tracked</span><span class="net-stat-v">${S.wallets.length}</span></div>
+      <div class="net-stat-row"><span class="net-stat-k">Total Transactions</span><span class="net-stat-v">${S.stats.totalTx}</span></div>
+      <div class="net-stat-row"><span class="net-stat-k">Cross-Links</span><span class="net-stat-v" style="color:var(--purple)">${S.crossLinks.length} pairs</span></div>
+      ${S.crossLinks.length?`<div style="font-size:9px;color:var(--text3);margin-top:4px">Purple lines = wallets that transacted with each other</div>`:''}
+      <div class="sub-title" style="margin-top:10px">Recent Activity</div>
+      ${recent.length?recent.map(tx=>`
+        <div class="recent-tx" onclick="openTxModal('${tx.hash}')">
+          <span>${tx._icon}</span>
+          <div style="flex:1;min-width:0"><div style="font-size:10px;font-weight:600;color:var(--text)">${tx._walletName}</div><div style="font-size:9px;color:var(--text2)">${tx._label}</div></div>
+          <div style="font-size:9px;color:var(--text3)">${timeAgo(tx.timeStamp)}</div>
+        </div>`).join(''):'<div style="font-size:10px;color:var(--text3);padding:8px 0">No transactions yet</div>'}
+      <div style="margin-top:10px">
+        <button class="btn" style="width:100%;justify-content:center;font-size:9px" onclick="showView('feed',document.querySelectorAll(\'.nav-btn\')[1])">View Full Activity Feed →</button>
+      </div>`;
+    return;
+  }
+  actions.innerHTML=`
+    <button class="btn" style="padding:3px 7px;font-size:9px" onclick="copyAddr('${w.address}',event)">⎘</button>
+    <button class="btn" style="padding:3px 7px;font-size:9px" onclick="window.open('${explorerBase()}/address/${w.address}','_blank')">↗</button>
+    <button class="btn green" style="padding:3px 7px;font-size:9px" onclick="refreshDetail(${w.id})">↻</button>`;
+  const txs=S.transactions.filter(t=>t._walletId===w.id);
+  const TC={};txs.forEach(t=>{ TC[t._type]=(TC[t._type]||0)+1; });
+  const usd=plsToUsd(w.balance);
+  panel.innerHTML=`
+    <div style="font-family:var(--font-hud);font-size:11px;font-weight:600;color:var(--text);margin-bottom:2px">${esc(w.name)}</div>
+    <div style="font-size:8px;color:var(--text3);word-break:break-all;line-height:1.5;margin-bottom:4px">${w.address}</div>
+    ${w.tag?`<span class="tag-pill" style="background:${TAG_STYLES[w.tag]?.bg};color:${TAG_STYLES[w.tag]?.color};border:1px solid ${TAG_STYLES[w.tag]?.color};display:inline-block;margin-bottom:6px">${TAG_STYLES[w.tag]?.icon||''} ${w.tag}</span>`:''}
+    <div class="wd-bal">
+      <div class="big">${w.balance!=null?fmtPls(w.balance):'···'}</div>
+      ${usd?`<div class="usd">${fmtUsd(usd)}</div>`:''}
+      <div class="sub">PLS Balance</div>
+    </div>
+    <div class="sub-title">Activity</div>
+    ${Object.entries(TC).map(([t,c])=>`<div class="info-row"><span class="ik">${t}</span><span class="iv"><span class="badge ${badgeClass(t)}">${c}</span></span></div>`).join('')||'<div style="color:var(--text3);font-size:9px;padding:5px 0">No activity yet</div>'}
+    <div class="info-row" style="margin-top:4px"><span class="ik">Last block</span><span class="iv">${w.lastBlock||'—'}</span></div>
+    <div class="info-row"><span class="ik">Added</span><span class="iv">${new Date(w.added).toLocaleDateString()}</span></div>
+    <div class="sub-title" style="margin-top:8px">Token Holdings <span style="font-size:8px">(5m cache)</span></div>
+    <div id="tok-${w.id}"><span class="spinner"></span></div>
+    <div style="margin-top:8px">
+      <a href="${explorerBase()}/address/${w.address}" target="_blank" style="font-size:9px;color:var(--blue)">View on PulseScan ↗</a>
+    </div>`;
+  fetchTokenBalances(w.address).then(tokens=>{
+    const el=document.getElementById(`tok-${w.id}`); if(!el) return;
+    const rows=(tokens||[]).filter(t=>parseFloat(t.balance)>0).slice(0,20);
+    el.innerHTML=rows.length?rows.map(t=>`<div class="tok-item"><div><div class="tok-sym">${esc(t.symbol||'?')}</div><div class="tok-addr">${shortAddr(t.contractAddress)}</div></div><div class="tok-bal">${fmtTok(t.balance,t.decimals,'')}</div></div>`).join(''):`<div style="color:var(--text3);font-size:9px;padding:5px 0">No token holdings found</div>`;
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  POLLING CONTROL
+// ═══════════════════════════════════════════════════════
+function togglePolling() { S.polling?stopPolling():startPolling(); }
+function startPolling() {
+  if (!S.wallets.length) { toast('contract','⚠️ No wallets','Add a wallet first',''); return; }
+  if (S.polling) return;
+  S.polling=true;
+  document.getElementById('poll-btn').textContent='⏹ Stop';
+  document.getElementById('poll-btn').classList.add('active');
+  setDot('idle');
+  pollAll(); S.pollTimer=setInterval(pollAll,S.settings.pollInterval*1000);
+}
+function stopPolling() {
+  S.polling=false; clearInterval(S.pollTimer);
+  document.getElementById('poll-btn').textContent='▶ Poll';
+  document.getElementById('poll-btn').classList.remove('active');
+  document.getElementById('poll-dot').className='dot r';
+  document.getElementById('poll-txt').textContent='Off';
+}
+function setDot(mode) {
+  const dot=document.getElementById('poll-dot'), txt=document.getElementById('poll-txt');
+  if (mode==='busy'){dot.className='dot y';txt.textContent='Fetching…';}
+  else if(S.polling){dot.className='dot g';txt.textContent='On';}
+  else{dot.className='dot r';txt.textContent='Off';}
+}
+async function manualRefresh() {
+  const b=document.getElementById('refresh-btn');
+  b.innerHTML='<span class="spinner"></span>';b.disabled=true;
+  await pollAll(true);
+  b.textContent='↻ Refresh';b.disabled=false;
+}
+document.addEventListener('visibilitychange',()=>{ if(S.polling&&!document.hidden) pollAll(); });
+
+// ═══════════════════════════════════════════════════════
+//  WALLET MANAGEMENT
+// ═══════════════════════════════════════════════════════
+function addWallet() {
+  const addr=document.getElementById('f-addr').value.trim();
+  const name=document.getElementById('f-name').value.trim();
+  const tag=document.getElementById('f-tag').value;
+  const wt=parseFloat(document.getElementById('f-whale').value)||0;
+  if (!/^0x[0-9a-fA-F]{40}$/.test(addr)){toast('sell','⚠️ Invalid address','Must be a 42-char 0x… address','');return;}
+  if (S.wallets.find(w=>w.address.toLowerCase()===addr.toLowerCase())){toast('sell','⚠️ Already tracked',addr,'');return;}
+  const w={id:Date.now(),address:addr,name:name||`Wallet ${S.wallets.length+1}`,tag,whaleThreshold:wt,balance:null,lastBlock:0,txCount:0,hasActivity:false,activityTimer:null,consecutiveErrors:0,added:Date.now()};
+  S.wallets.push(w);
+  document.getElementById('f-addr').value='';document.getElementById('f-name').value='';document.getElementById('f-tag').value='';document.getElementById('f-whale').value='';
+  toggleAddForm();
+  mark({wallets:true,stats:true,dash:true});
+  scheduleSave();
+  toast('transfer',`✅ ${w.name}`,'Fetching initial data…','');
+  if (!S.polling) startPolling();
+  pollAll(true);
+}
+
+function removeWallet(id,e) {
+  e.stopPropagation();
+  const w=S.wallets.find(x=>x.id===id);
+  if (!confirm(`Remove "${w?.name}"?`)) return;
+  clearTimeout(w?.activityTimer);
+  S.wallets=S.wallets.filter(x=>x.id!==id);
+  S.transactions=S.transactions.filter(t=>t._walletId!==id);
+  S.stats.totalTx=S.transactions.length;
+  if (S.selectedWallet?.id===id) { S.selectedWallet=null; renderDashPanel(null); }
+  computeCrossLinks(); syncMindMap();
+  mark({feed:true,wallets:true,stats:true,dash:true},true);
+  scheduleSave();
+}
+
+function selectWallet(w) {
+  S.selectedWallet=S.selectedWallet?.id===w.id?null:w;
+  mindMap.sync(S.wallets,S.selectedWallet,S.crossLinks);
+  mark({feed:true,wallets:true},true);
+  renderDashPanel(S.selectedWallet);
+}
+
+function selectWalletById(id) { const w=S.wallets.find(x=>x.id===id); if(w) selectWallet(w); }
+
+function startRename(id,e) {
+  e.stopPropagation();
+  const w=S.wallets.find(x=>x.id===id); if(!w) return;
+  const el=document.getElementById(`wname-${id}`); if(!el) return;
+  el.innerHTML=`<input type="text" value="${esc(w.name)}" onblur="finishRename(${id},this)" onkeydown="if(event.key==='Enter')this.blur();if(event.key==='Escape'){this.value='${esc(w.name)}';this.blur();}" onclick="event.stopPropagation()" style="width:100%"/>`;
+  el.querySelector('input').focus();
+}
+
+function finishRename(id,input) {
+  const w=S.wallets.find(x=>x.id===id); if(!w) return;
+  const name=input.value.trim()||w.name;
+  w.name=name;
+  mark({wallets:true}); syncMindMap(); scheduleSave();
+}
+
+function copyAddr(addr,e) { e.stopPropagation(); navigator.clipboard.writeText(addr).then(()=>toast('transfer','⎘ Copied',shortAddr(addr),'')); }
+
+async function refreshDetail(id) {
+  const w=S.wallets.find(x=>x.id===id); if(!w) return;
+  const bal=await fetchBalanceSingle(w.address); if(bal!=null)w.balance=bal;
+  S.tokenCache.delete(w.address.toLowerCase());
+  await pollWallet(w);
+  computeCrossLinks(); syncMindMap();
+  mark({feed:true,wallets:true,stats:true,dash:true});
+  renderDashPanel(w);
+}
+
+// ═══════════════════════════════════════════════════════
+//  TX MODAL
+// ═══════════════════════════════════════════════════════
+function openTxModal(hash) {
+  const tx=S.transactions.find(t=>t.hash===hash); if(!tx) return;
+  document.getElementById('tx-modal-title').textContent=`${tx._icon} ${tx._label}`;
+  document.getElementById('tx-link').onclick=()=>window.open(`${explorerBase()}/tx/${hash}`,'_blank');
+  const usd=plsToUsd(tx.value);
+  const rows=[
+    ['Hash',`<a href="${explorerBase()}/tx/${hash}" target="_blank">${hash}</a>`],
+    ['Type',`<span class="badge ${badgeClass(tx._type)}">${tx._type}</span>${tx._whale?' <span class="badge y">🐋 Whale</span>':''}`],
+    ['Wallet',esc(tx._walletName)],
+    ['From',`<a href="${explorerBase()}/address/${tx.from}" target="_blank">${tx.from}</a>`],
+    ['To',tx.to?`<a href="${explorerBase()}/address/${tx.to}" target="_blank">${tx.to}</a>`:'Contract Creation'],
+    ['Value',fmtPls(tx.value)+(usd?` (${fmtUsd(usd)})` : '')],
+    ['Block',tx.blockNumber],
+    ['Time',new Date(parseInt(tx.timeStamp)*1000).toLocaleString()],
+    ['Gas Used',tx.gasUsed?parseInt(tx.gasUsed).toLocaleString():'—'],
+    ['Gas Price',tx.gasPrice?fmtGwei(tx.gasPrice):'—'],
+    ['Status',tx.isError==='1'?'❌ Failed':'✅ Success'],
+  ];
+  if (tx._tokens?.length) rows.push(['Token Transfers',tx._tokens.map(t=>fmtTok(t.value,t.tokenDecimal,t.tokenSymbol||'?')).join(', ')]);
+  document.getElementById('tx-modal-body').innerHTML=rows.map(([k,v])=>`<div class="info-row"><span class="ik">${k}</span><span class="iv">${v}</span></div>`).join('');
+  document.getElementById('tx-modal').style.display='block';
+}
+function closeTxModal(){document.getElementById('tx-modal').style.display='none';}
+
+// ═══════════════════════════════════════════════════════
+//  FILTER / SEARCH
+// ═══════════════════════════════════════════════════════
+function setFilter(type,el) {
+  S.activeFilter=type;
+  document.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  mark({feed:true},true);
+}
+function onSearch() { S.searchQuery=document.getElementById('search-input').value.trim(); mark({feed:true},true); }
+function clearSearch() { document.getElementById('search-input').value=''; S.searchQuery=''; mark({feed:true},true); }
+
+// ═══════════════════════════════════════════════════════
+//  VIEW SWITCHER
+// ═══════════════════════════════════════════════════════
+function showView(name, navEl) {
+  S.activeView=name;
+  ['dash','feed','summary','alerts','trace','launch'].forEach(v=>{
+    const el=document.getElementById(`v-${v}`);
+    if (el) { el.style.display=v===name?'flex':'none'; }
+  });
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  if (navEl) navEl.classList.add('active');
+  if (name==='dash') { mindMap.start(); syncMindMap(); renderDashStats(); renderDashPanel(S.selectedWallet); }
+  else mindMap.stop();
+  if (name==='summary') renderSummary();
+  if (name==='alerts') { renderAlertLog(); updateAlertBadge(); }
+  if (name==='feed') mark({feed:true},true);
+  if (name==='launch') {
+    loadLaunchData();
+    if (!launchAutoTimer) launchAutoTimer=setInterval(()=>{ if(S.activeView==='launch'&&launchLive) loadLaunchLive(); },30000);
+  }
+  if (name==='trace') { if(!TR.canvas)traceInitCanvas(); renderTrace(); }
+}
+
+// ═══════════════════════════════════════════════════════
+//  SETTINGS
+// ═══════════════════════════════════════════════════════
+function openSettings() {
+  const s=S.settings;
+  document.getElementById('s-key').value=s.apiKey||'';
+  document.getElementById('s-apibase').value=s.apiBase||API_BASE;
+  document.getElementById('s-explorer').value=s.explorer||EXPLORER;
+  document.getElementById('s-interval').value=s.pollInterval;
+  document.getElementById('s-depth').value=s.txDepth;
+  document.getElementById('s-whale').value=s.whaleThreshold||'';
+  document.getElementById('s-vol').value=s.soundVol;
+  document.getElementById('n-buy').checked=s.notifBuy;
+  document.getElementById('n-sell').checked=s.notifSell;
+  document.getElementById('n-transfer').checked=s.notifTransfer;
+  document.getElementById('n-approve').checked=s.notifApprove;
+  document.getElementById('n-create').checked=s.notifCreate;
+  document.getElementById('n-contract').checked=s.notifContract;
+  document.getElementById('n-whale').checked=s.notifWhale;
+  const nb=document.getElementById('s-notif-btn');
+  const ns=document.getElementById('s-notif-st');
+  if(Notification.permission==='granted'){ns.textContent='✅ Enabled';nb.textContent='Enabled';nb.classList.add('active');}
+  else if(Notification.permission==='denied'){ns.textContent='❌ Blocked';}
+  else{ns.textContent='';nb.textContent='Enable';}
+  document.getElementById('settings-modal').style.display='block';
+}
+function closeSettings(){document.getElementById('settings-modal').style.display='none';}
+function saveSettings() {
+  const s=S.settings;
+  s.apiKey=document.getElementById('s-key').value.trim();
+  const ab=document.getElementById('s-apibase').value.trim();
+  const ex=document.getElementById('s-explorer').value.trim();
+  s.apiBase=(ab&&/^https?:\/\//.test(ab))?ab:API_BASE;
+  s.explorer=(ex&&/^https?:\/\//.test(ex))?ex:EXPLORER;
+  s.pollInterval=parseInt(document.getElementById('s-interval').value);
+  s.txDepth=parseInt(document.getElementById('s-depth').value);
+  s.whaleThreshold=parseFloat(document.getElementById('s-whale').value)||0;
+  s.soundVol=parseInt(document.getElementById('s-vol').value);
+  s.notifBuy=document.getElementById('n-buy').checked;
+  s.notifSell=document.getElementById('n-sell').checked;
+  s.notifTransfer=document.getElementById('n-transfer').checked;
+  s.notifApprove=document.getElementById('n-approve').checked;
+  s.notifCreate=document.getElementById('n-create').checked;
+  s.notifContract=document.getElementById('n-contract').checked;
+  s.notifWhale=document.getElementById('n-whale').checked;
+  if(S.polling){clearInterval(S.pollTimer);S.pollTimer=setInterval(pollAll,s.pollInterval*1000);}
+  updateApiStatus(); scheduleSave(); closeSettings();
+  toast('transfer','✅ Settings saved','','');
+}
+function updateApiStatus() {
+  document.getElementById('api-dot').className=S.settings.apiKey?'dot g':'dot y';
+  document.getElementById('api-txt').textContent=S.settings.apiKey?'API ✓':'No Key';
+}
+async function requestNotifications() {
+  if(Notification.permission==='granted')return;
+  const p=await Notification.requestPermission();
+  if(p==='granted'){document.getElementById('s-notif-st').textContent='✅ Enabled';document.getElementById('s-notif-btn').classList.add('active');new Notification('PulseTrack',{body:'Notifications enabled!'});}
+}
+
+// ═══════════════════════════════════════════════════════
+//  TOASTS  (deduped)
+// ═══════════════════════════════════════════════════════
+function toast(type,title,detail,hash) {
+  const key=`${type}|${title}`;
+  const last=S.toastDedup.get(key)||0;
+  if(Date.now()-last<TOAST_DEDUP_TTL)return;
+  S.toastDedup.set(key,Date.now());
+  if(S.toastDedup.size>50){const old=[...S.toastDedup.entries()].sort((a,b)=>a[1]-b[1]);old.slice(0,10).forEach(([k])=>S.toastDedup.delete(k));}
+  const c=document.getElementById('toasts');
+  while(c.children.length>=5)c.firstChild.remove();
+  const parts=title.trim().split(' ');
+  const icon=parts[0],label=parts.slice(1).join(' ')||title;
+  const el=document.createElement('div');
+  el.className=`toast type-${type}`;
+  el.innerHTML=`<div class="t-icon">${icon}</div><div class="t-body"><div class="t-title">${esc(label)}</div><div class="t-det">${esc(detail)}</div></div>`;
+  if(hash) el.addEventListener('click',()=>{openTxModal(hash);dismiss(el);},{once:true});
+  c.appendChild(el);
+  const tid=setTimeout(()=>dismiss(el),TOAST_TTL);
+  el.addEventListener('click',()=>{clearTimeout(tid);dismiss(el);},{once:true});
+}
+function dismiss(el){el.classList.add('out');setTimeout(()=>el.remove(),230);}
+
+// ═══════════════════════════════════════════════════════
+//  EXPORT CSV
+// ═══════════════════════════════════════════════════════
+function exportCSV() {
+  if(!S.transactions.length){toast('contract','⚠️ No data','No transactions to export','');return;}
+  const hdr=['Hash','Wallet','Type','Label','From','To','Native PLS','Token Transfers','Value','USD Value','Block','Timestamp','Status','Whale'];
+  const rows=S.transactions.map(tx=>[tx.hash,tx._walletName,tx._type,tx._label,tx.from,tx.to||'',tx.value&&tx.value!=='0'?fmtPls(tx.value):'',(tx._tokens||[]).map(t=>`${t.tokenSymbol||'?'} ${fmtTok(t.value,t.tokenDecimal,'')}`).join('; '),txValueLabel(tx),fmtUsd(plsToUsd(tx.value)),tx.blockNumber,new Date(parseInt(tx.timeStamp)*1000).toISOString(),tx.isError==='1'?'failed':'success',tx._whale?'yes':'no'].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','));
+  const csv=[hdr.join(','),...rows].join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download=`pulsetrack_${Date.now()}.csv`;a.click();
+  toast('transfer',`✅ Exported`,`${S.transactions.length} transactions`,'');
+}
+
+// ═══════════════════════════════════════════════════════
+//  MISC UI
+// ═══════════════════════════════════════════════════════
+function toggleAddForm() { const f=document.getElementById('add-form'); f.classList.toggle('open'); if(f.classList.contains('open'))document.getElementById('f-addr').focus(); }
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeTxModal();closeSettings();}
+  if(e.key==='n'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))toggleAddForm();
+  if(e.key==='1'&&e.altKey){showView('dash',document.querySelectorAll('.nav-btn')[0]);}
+  if(e.key==='2'&&e.altKey){showView('feed',document.querySelectorAll('.nav-btn')[1]);}
+  if(e.key==='3'&&e.altKey){showView('summary',document.querySelectorAll('.nav-btn')[3]);}
+  if(e.key==='4'&&e.altKey){showView('alerts',document.querySelectorAll('.nav-btn')[4]);}
+  if(e.key==='5'&&e.altKey){showView('trace',document.querySelectorAll('.nav-btn')[5]);}
+});
+
+// ═══════════════════════════════════════════════════════
+//  WALLET TRACE / INVESTIGATE MODULE
+// ═══════════════════════════════════════════════════════
+
+// ── Known Entities Database ──────────────────────────────
+const KNOWN_ENT = {
+  '0x98bf93ebf5c380c0e6ae8e192a7e2ae08edacc02':{ name:'PulseX V1 Router',   type:'dex',      icon:'💱', risk:0 },
+  '0x165c3410fc91ef562c50559f7d2289febed552d9':{ name:'PulseX V2 Router',   type:'dex',      icon:'💱', risk:0 },
+  '0xa1077a294dde1b09bb078844df40758a5d0f9a27':{ name:'WPLS Token',          type:'protocol', icon:'🔄', risk:0 },
+  '0x4fef9d741011476750a243ac70b9789a63dd47df':{ name:'PulseChain Bridge',   type:'bridge',   icon:'🌉', risk:5 },
+  '0x1715a3e4a142d8b698131108995174f37aeba10d':{ name:'PulseChain Bridge v2',type:'bridge',   icon:'🌉', risk:5 },
+};
+
+const ENT_STYLE = {
+  bridge:   { color:'#ffd700', borderColor:'rgba(255,215,0,.8)',   fill:'rgba(255,215,0,.08)'  },
+  cex:      { color:'#7a9bb5', borderColor:'rgba(122,155,181,.6)', fill:'rgba(122,155,181,.06)'},
+  exchange: { color:'#7a9bb5', borderColor:'rgba(122,155,181,.5)', fill:'rgba(122,155,181,.05)'},
+  dex:      { color:'#00aaff', borderColor:'rgba(0,170,255,.7)',   fill:'rgba(0,170,255,.07)'  },
+  protocol: { color:'#00aaff', borderColor:'rgba(0,170,255,.5)',   fill:'rgba(0,170,255,.05)'  },
+  tracked:  { color:'#00ff88', borderColor:'rgba(0,255,136,.8)',   fill:'rgba(0,255,136,.08)'  },
+  deployer: { color:'#ff8800', borderColor:'rgba(255,136,0,.8)',   fill:'rgba(255,136,0,.08)'  },
+  dev:      { color:'#ffd700', borderColor:'rgba(255,215,0,.7)',   fill:'rgba(255,215,0,.06)'  },
+  mixer:    { color:'#ff3055', borderColor:'rgba(255,48,85,.8)',   fill:'rgba(255,48,85,.08)'  },
+  flagged:  { color:'#ff3055', borderColor:'rgba(255,48,85,.8)',   fill:'rgba(255,48,85,.08)'  },
+  unknown:  { color:'#3d5568', borderColor:'rgba(61,85,104,.5)',   fill:'rgba(61,85,104,.06)'  },
+  root:     { color:'#ff2070', borderColor:'rgba(255,32,112,.9)',  fill:'rgba(255,32,112,.1)'  },
+};
+
+const SAVED_TRACES = [];
+
+const TR = {
+  running:false, cancelled:false,
+  graph:null,
+  selectedNode:null,
+  alerts:[],
+  risk:null,
+  camera:{ x:50, y:30, scale:1.0 },
+  drag:{ on:false, lx:0, ly:0 },
+  canvas:null, ctx:null,
+  hovered:null,
+  rafId:null,
+};
+
+const TN_W=156, TN_H=58, TN_R=5;
+
+// ── Round-rect helper ──
+function rrect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);
+  c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);
+  c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);
+  c.closePath();
+}
+
+// ── API helpers ──
+async function tGetInfo(address) {
+  const [bR,tR] = await Promise.allSettled([
+    apiFetch({module:'account',action:'balance',address,tag:'latest'}),
+    apiFetch({module:'account',action:'txlist',address,startblock:0,endblock:'99999999',page:1,offset:100,sort:'desc'}),
+  ]);
+  const balance  = bR.value?.status==='1' ? bR.value.result : null;
+  const txs      = (tR.value?.status==='1' && Array.isArray(tR.value.result)) ? tR.value.result : [];
+  const txCountN = txs.length;
+  const txCount  = txs.length>=100 ? '100+' : String(txs.length);
+  const deployed = txs.filter(t=>!t.to && t.from?.toLowerCase()===address.toLowerCase()).length;
+  const firstTs  = txs.length ? txs[txs.length-1].timeStamp : null;
+  return {balance,txCountN,txCount,deployed,firstTs};
+}
+
+async function tFindFunders(address) {
+  const want=TRACE_MAX_FUNDERS, seen=new Set(), funders=[];
+  const take=(rows,isToken)=>{
+    for (const tx of rows) {
+      if (tx.isError==='1') continue;
+      if (tx.to?.toLowerCase()!==address.toLowerCase()) continue;
+      if (!isToken && parseFloat(tx.value||0)<=0) continue;
+      const f=tx.from?.toLowerCase();
+      if (!f || f===address.toLowerCase() || seen.has(f)) continue;
+      seen.add(f);
+      funders.push({address:tx.from,amount:tx.value||'0',tokenSym:tx.tokenSymbol||null,ts:tx.timeStamp,hash:tx.hash});
+      if (funders.length>=want) return true;
+    }
+    return false;
+  };
+  let pFirst=null, tkFirst=null;
+  for (let page=1; page<=8 && funders.length<want; page++) {
+    const [pR,tkR]=await Promise.allSettled([
+      apiFetch({module:'account',action:'txlist',address,startblock:0,endblock:'99999999',page,offset:25,sort:'asc'}),
+      apiFetch({module:'account',action:'tokentx',address,startblock:0,endblock:'99999999',page,offset:25,sort:'asc'}),
+    ]);
+    const pRows=(pR.value?.status==='1'&&Array.isArray(pR.value.result))?pR.value.result:[];
+    const tkRows=(tkR.value?.status==='1'&&Array.isArray(tkR.value.result))?tkR.value.result:[];
+    if (pRows.length&&pFirst&&pRows[0].hash===pFirst) break; pFirst=pRows[0]?.hash||null;
+    if (tkRows.length&&tkFirst&&tkRows[0].hash===tkFirst) break; tkFirst=tkRows[0]?.hash||null;
+    if (take(pRows,false)) break;
+    if (take(tkRows,true)) break;
+    if (pRows.length<25 && tkRows.length<25) break;
+  }
+  return funders;
+}
+
+// ── Entity identification ──
+function tIdentify(address, info) {
+  const a = address.toLowerCase();
+  if (KNOWN_ENT[a]) return {...KNOWN_ENT[a]};
+  const tracked = S.wallets.find(w=>w.address.toLowerCase()===a);
+  if (tracked) return {name:tracked.name,type:'tracked',icon:'👁',risk:0};
+  if (info.txCountN>=100)  return {name:`Exchange / High-Activity (${info.txCount} txns)`,type:'exchange',icon:'🏦',risk:2};
+  if (info.deployed>=5)    return {name:`Serial Deployer (${info.deployed} contracts)`,   type:'deployer',icon:'🚨',risk:9};
+  if (info.deployed>=2)    return {name:`Contract Deployer (${info.deployed} contracts)`, type:'deployer',icon:'📜',risk:6};
+  if (info.deployed===1)   return {name:'Dev Wallet (1 contract)',                         type:'dev',     icon:'🛠', risk:3};
+  if (info.txCountN===0)   return {name:'Fresh / Dormant Wallet',                          type:'unknown', icon:'💤', risk:1};
+  return {name:'Unknown Wallet',type:'unknown',icon:'❓',risk:0};
+}
+
+function tIsTerminal(entity,info) {
+  return ['bridge','cex','dex','protocol','exchange'].includes(entity.type) || info.txCountN>=100;
+}
+
+// ── Risk scoring ──
+function calcRisk(graph) {
+  if (!graph?.nodes?.length) return {score:0,factors:[],shared:[]};
+  const nodes = graph.nodes;
+  let score=0; const factors=[];
+  const byType = t => nodes.filter(n=>n.entity?.type===t);
+
+  const bridges   = byType('bridge');
+  const mixers    = byType('mixer');
+  const flagged   = byType('flagged');
+  const deployers = byType('deployer').concat(byType('dev'));
+  const trackedIn = nodes.filter(n=>n.entity?.type==='tracked' && n.id!==graph.rootId);
+  const shared    = detectSharedFunders(graph);
+
+  if (bridges.length)  { const r=bridges.length*12;  score+=r; factors.push({r,txt:`${bridges.length} bridge(s) in funding chain`,c:'var(--yellow)'}); }
+  if (mixers.length)   { const r=mixers.length*30;   score+=r; factors.push({r,txt:`${mixers.length} mixer/tumbler detected`,c:'var(--red)'}); }
+  if (flagged.length)  { const r=flagged.length*35;  score+=r; factors.push({r,txt:`${flagged.length} flagged address(es) in chain`,c:'var(--red)'}); }
+  if (shared.length)   { const r=35;                 score+=r; factors.push({r,txt:`SHARED FUNDER with: ${shared.map(s=>s.label).join(', ')}`,c:'var(--red)'}); }
+  if (trackedIn.length){ const r=15;                 score+=r; factors.push({r,txt:`Connects to ${trackedIn.length} of your tracked wallet(s)`,c:'var(--blue)'}); }
+  if (deployers.length) {
+    const total=deployers.reduce((s,n)=>s+(n.info?.deployed||0),0);
+    if (total>0) { const r=Math.min(25,total*5); score+=r; factors.push({r,txt:`${total} contract(s) deployed along chain`,c:'var(--orange)'}); }
+  }
+  const maxDepth=Math.max(...nodes.map(n=>n.depth),0);
+  if (maxDepth<=1 && nodes.length<=3) { score+=8; factors.push({r:8,txt:'Very short chain — possibly direct-funded',c:'var(--yellow)'}); }
+  const rootFunders=graph.edges.filter(e=>e.fundedId===graph.rootId).length;
+  if (rootFunders>2) { score+=8; factors.push({r:8,txt:`${rootFunders} direct funders (unusual pattern)`,c:'var(--yellow)'}); }
+
+  return {score:Math.min(100,score), factors, shared};
+}
+
+function detectSharedFunders(graph) {
+  if (!graph?.nodes) return [];
+  const rootAddr = graph.nodes.find(n=>n.id===graph.rootId)?.address.toLowerCase()||'';
+  const thisAddrs = new Set(graph.nodes.map(n=>n.address.toLowerCase()));
+  const results = [];
+  for (const saved of SAVED_TRACES) {
+    if (saved.address.toLowerCase()===rootAddr) continue;
+    for (const sn of (saved.graph?.nodes||[])) {
+      const sa = sn.address.toLowerCase();
+      if (sa!==rootAddr && sa!==saved.address.toLowerCase() && thisAddrs.has(sa)) {
+        if (!results.find(r=>r.address===sa && r.label===saved.label))
+          results.push({address:sn.address,label:saved.label||shortAddr(saved.address),depth:sn.depth});
+        break;
+      }
+    }
+  }
+  return results;
+}
+
+function setTP(txt, pct, count) {
+  TR._traceStatus = txt;
+  TR._traceCount  = count;
+  const foot = document.getElementById('trace-foot');
+  foot.style.display='flex';
+  document.getElementById('trace-foot-txt').textContent=txt;
+  document.getElementById('trace-pbar').style.width=pct+'%';
+  document.getElementById('trace-foot-count').textContent=count;
+}
+
+// ── Main BFS trace algorithm ──
+async function runTrace(rootAddress, maxDepth) {
+  const graph = {nodes:[],edges:[],rootId:0};
+  const visited = new Map();
+  const queue = [{address:rootAddress,depth:0,parentId:null,fundingTx:null}];
+  let nodeId=0;
+
+  while (queue.length>0 && !TR.cancelled) {
+    const {address,depth,parentId,fundingTx} = queue.shift();
+    const aLow = address.toLowerCase();
+    if (visited.has(aLow)) {
+      if (parentId!==null) graph.edges.push({funderId:visited.get(aLow),fundedId:parentId,ref:true});
+      continue;
+    }
+    const hopPct = maxDepth>0 ? Math.min(92, (depth/maxDepth)*85 + (graph.nodes.length/(maxDepth*3))*10) : 50;
+    const hopStr = `Hop ${depth}/${maxDepth} — ${shortAddr(address)}`;
+    setTP(hopStr, hopPct, `${graph.nodes.length} nodes · ${queue.length} queued`);
+
+    let info = {balance:null,txCountN:0,txCount:'0',deployed:0,firstTs:null};
+    try { info=await tGetInfo(address); } catch(e){}
+
+    const entity = tIdentify(address, info);
+    const nid = nodeId++;
+    visited.set(aLow, nid);
+    graph.nodes.push({id:nid,address,depth,info,entity,fundingTx});
+    if (nid===0) graph.rootId=0;
+    if (parentId!==null) graph.edges.push({funderId:nid,fundedId:parentId});
+
+    if (depth<maxDepth && !tIsTerminal(entity,info) && !TR.cancelled) {
+      try {
+        const funders = await tFindFunders(address);
+        for (const f of funders) {
+          if (!visited.has(f.address.toLowerCase()))
+            queue.push({address:f.address,depth:depth+1,parentId:nid,fundingTx:f});
+        }
+      } catch(_fe) { /* funders fetch failed — stop branch silently */ }
+    }
+    if (!TR._rafPending) { TR._rafPending=true; requestAnimationFrame(()=>{ TR._rafPending=false; renderTrace(); }); }
+  }
+  return graph;
+}
+
+// ── Tree layout: root at bottom, origins at top ──
+function layoutTrace(graph) {
+  if (!graph?.nodes?.length) return;
+  const children = new Map(graph.nodes.map(n=>[n.id,[]]));
+  graph.edges.forEach(e=>{ if(!e.ref){ const c=children.get(e.fundedId); if(c&&!c.includes(e.funderId))c.push(e.funderId); } });
+
+  const sw = new Map();
+  function calcW(id) { const ch=children.get(id)||[]; if(!ch.length){sw.set(id,1);return 1;} const w=ch.reduce((s,c)=>s+calcW(c),0); sw.set(id,w); return w; }
+  calcW(graph.rootId);
+
+  const GAP_W=TN_W+20, GAP_H=TN_H+55;
+  const maxD=Math.max(...graph.nodes.map(n=>n.depth),0);
+
+  function assignX(id,left) {
+    const ch=children.get(id)||[], w=sw.get(id)||1;
+    const nd=graph.nodes.find(n=>n.id===id);
+    nd.lx=left*GAP_W+w/2*GAP_W;
+    let x=left; for(const c of ch){assignX(c,x);x+=sw.get(c)||1;}
+  }
+  assignX(graph.rootId,0);
+
+  graph.nodes.forEach(n=>{ n.ly=(maxD-n.depth)*GAP_H+20; });
+  graph._cw=(sw.get(graph.rootId)||1)*(TN_W+20);
+  graph._ch=(maxD+1)*GAP_H+TN_H+10;
+}
+
+// ── Canvas rendering ──
+function traceInitCanvas() {
+  const cw = document.getElementById('trace-cw');
+  const cv = document.getElementById('trace-canvas');
+  TR.canvas=cv; TR.ctx=cv.getContext('2d');
+
+  const resize=()=>{ cv.width=cw.clientWidth; cv.height=cw.clientHeight; renderTrace(); };
+  new ResizeObserver(resize).observe(cw);
+  resize();
+
+  cv.addEventListener('wheel', e=>{ e.preventDefault();
+    const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+    const dz=e.deltaY<0?1.12:.89;
+    const nz=Math.max(.2,Math.min(3,TR.camera.scale*dz));
+    TR.camera.x=mx-(mx-TR.camera.x)*(nz/TR.camera.scale);
+    TR.camera.y=my-(my-TR.camera.y)*(nz/TR.camera.scale);
+    TR.camera.scale=nz; renderTrace();
+  },{passive:false});
+  cv.addEventListener('mousedown',e=>{TR.drag.on=true;TR.drag.lx=e.clientX;TR.drag.ly=e.clientY;cv.classList.add('grabbing');});
+  cv.addEventListener('mousemove',e=>{
+    if(TR.drag.on){TR.camera.x+=e.clientX-TR.drag.lx;TR.camera.y+=e.clientY-TR.drag.ly;TR.drag.lx=e.clientX;TR.drag.ly=e.clientY;}
+    else { const nd=hitTestTrace(e); TR.hovered=nd?nd.id:null; showTCTooltip(nd,e); }
+    if(!TR._movePending){TR._movePending=true;requestAnimationFrame(()=>{TR._movePending=false;renderTrace();});}
+  });
+  cv.addEventListener('mouseup',()=>{TR.drag.on=false;cv.classList.remove('grabbing');});
+  cv.addEventListener('mouseleave',()=>{TR.drag.on=false;cv.classList.remove('grabbing');document.getElementById('tc-tooltip').style.display='none';TR.hovered=null;});
+  cv.addEventListener('click',e=>{ const nd=hitTestTrace(e); if(nd)selectTraceNode(nd.id); });
+  cv.addEventListener('dblclick',e=>{
+    const nd=hitTestTrace(e);
+    if(nd){ window.open(`${explorerBase()}/address/${nd.address}`,'_blank'); }
+  });
+  cv.addEventListener('touchstart',e=>{if(e.touches.length){TR.drag.on=true;TR.drag.lx=e.touches[0].clientX;TR.drag.ly=e.touches[0].clientY;}},{passive:true});
+  cv.addEventListener('touchmove',e=>{if(TR.drag.on&&e.touches.length){TR.camera.x+=e.touches[0].clientX-TR.drag.lx;TR.camera.y+=e.touches[0].clientY-TR.drag.ly;TR.drag.lx=e.touches[0].clientX;TR.drag.ly=e.touches[0].clientY;if(!TR._movePending){TR._movePending=true;requestAnimationFrame(()=>{TR._movePending=false;renderTrace();});}}},{passive:true});
+  cv.addEventListener('touchend',()=>{TR.drag.on=false;});
+}
+
+function hitTestTrace(e) {
+  if (!TR.graph) return null;
+  const r=TR.canvas.getBoundingClientRect();
+  const mx=(e.clientX-r.left-TR.camera.x)/TR.camera.scale;
+  const my=(e.clientY-r.top-TR.camera.y)/TR.camera.scale;
+  for (const n of TR.graph.nodes) {
+    if (n.lx==null) continue;
+    if (mx>=n.lx-TN_W/2&&mx<=n.lx+TN_W/2&&my>=n.ly-TN_H/2&&my<=n.ly+TN_H/2) return n;
+  }
+  return null;
+}
+
+function showTCTooltip(node, e) {
+  const el=document.getElementById('tc-tooltip');
+  if (!node) { el.style.display='none'; return; }
+  const ent=node.entity||{};
+  el.innerHTML=`
+    <div style="font-weight:600;color:${(ENT_STYLE[ent.type]||ENT_STYLE.unknown).color};margin-bottom:3px">${ent.icon||'?'} ${esc(ent.name||'Unknown')}</div>
+    <div style="color:var(--text3);font-size:9px">${node.address}</div>
+    ${node.info?.balance!=null?`<div style="color:var(--blue);margin-top:3px">${fmtPls(node.info.balance)}</div>`:''}
+    ${node.info?.txCount?`<div style="color:var(--text2);font-size:9px">${node.info.txCount} transactions</div>`:''}
+    ${node.info?.deployed?`<div style="color:var(--orange);font-size:9px">📜 ${node.info.deployed} contract(s) deployed</div>`:''}
+    <div style="color:var(--text3);font-size:9px;margin-top:2px">Depth: ${node.depth} · Click to inspect · Dbl-click for explorer</div>`;
+  const cv=TR.canvas, r=cv.getBoundingClientRect();
+  let tx=e.clientX-r.left+14, ty=e.clientY-r.top-10;
+  if(tx+220>cv.width) tx=e.clientX-r.left-230;
+  if(ty+140>cv.height) ty=e.clientY-r.top-150;
+  el.style.left=tx+'px'; el.style.top=ty+'px'; el.style.display='block';
+}
+
+function renderTrace() {
+  if (!TR.canvas||!TR.ctx) return;
+  const c=TR.ctx, W=TR.canvas.width, H=TR.canvas.height;
+  c.clearRect(0,0,W,H);
+  c.fillStyle='#03070c'; c.fillRect(0,0,W,H);
+
+  // Dot grid
+  c.fillStyle='rgba(26,53,80,.3)';
+  const gs=30; for(let gx=0;gx<W;gx+=gs) for(let gy=0;gy<H;gy+=gs){c.beginPath();c.arc(gx,gy,.7,0,Math.PI*2);c.fill();}
+
+  if (!TR.graph?.nodes?.length) {
+    if (TR.running) {
+      c.fillStyle='rgba(0,170,255,.08)';
+      rrect(c,W/2-140,H/2-36,280,72,8); c.fill();
+      c.strokeStyle='rgba(0,170,255,.3)'; c.lineWidth=1;
+      rrect(c,W/2-140,H/2-36,280,72,8); c.stroke();
+      c.fillStyle='#00aaff'; c.font='bold 11px JetBrains Mono,monospace';
+      c.textAlign='center'; c.textBaseline='middle';
+      c.fillText(TR._traceStatus||'Initializing trace…', W/2, H/2-10);
+      c.fillStyle='rgba(0,170,255,.5)'; c.font='9px JetBrains Mono,monospace';
+      c.fillText(TR._traceCount||'', W/2, H/2+10);
+      const t=Date.now()/600;
+      c.strokeStyle='rgba(0,170,255,.7)'; c.lineWidth=2.5;
+      c.beginPath(); c.arc(W/2,H/2+30,10,t,t+Math.PI*1.3); c.stroke();
+      if(!TR._rafSpinner) TR._rafSpinner=requestAnimationFrame(()=>{TR._rafSpinner=null;renderTrace();});
+    }
+    return;
+  }
+  c.save();
+  c.translate(TR.camera.x, TR.camera.y);
+  c.scale(TR.camera.scale, TR.camera.scale);
+
+  const _nm = new Map(TR.graph.nodes.map(n=>[n.id,n]));
+  TR.graph.edges.forEach(e=>{
+    const fn=_nm.get(e.funderId);
+    const tn=_nm.get(e.fundedId);
+    if(!fn||!tn||fn.lx==null||tn.lx==null) return;
+    drawTEdge(c,fn,tn,e.ref);
+  });
+
+  TR.graph.nodes.filter(n=>n.id!==TR.selectedNode?.id).forEach(n=>drawTNode(c,n));
+  if (TR.selectedNode) { const sn=_nm.get(TR.selectedNode.id); if(sn)drawTNode(c,sn); }
+
+  c.restore();
+}
+
+function drawTEdge(c, from, to, isRef) {
+  const x1=from.lx, y1=from.ly+TN_H/2+2;
+  const x2=to.lx,   y2=to.ly-TN_H/2-2;
+  const cy=(y1+y2)/2;
+  c.save();
+  c.strokeStyle = isRef ? 'rgba(50,80,100,.3)' : 'rgba(37,77,110,.75)';
+  c.lineWidth = isRef ? 1 : 1.5;
+  if(isRef) c.setLineDash([3,5]);
+  c.beginPath(); c.moveTo(x1,y1); c.bezierCurveTo(x1,cy,x2,cy,x2,y2); c.stroke();
+  if (!isRef) {
+    const t=.5;
+    const bx=x1*(1-t)**3+3*x1*(1-t)**2*t+3*x2*(1-t)*t**2+x2*t**3;
+    const by=y1*(1-t)**3+3*cy*(1-t)**2*t+3*cy*(1-t)*t**2+y2*t**3;
+    const ang=Math.atan2(y2-y1,x2-x1);
+    c.save(); c.translate(bx,by); c.rotate(ang);
+    c.fillStyle='rgba(37,77,110,.9)';
+    c.beginPath(); c.moveTo(-5,-3.5); c.lineTo(4,0); c.lineTo(-5,3.5); c.closePath(); c.fill();
+    c.restore();
+  }
+  c.restore();
+}
+
+function drawTNode(c, n) {
+  if (n.lx==null) return;
+  const isRoot = n.id===TR.graph.rootId;
+  const isSel  = TR.selectedNode?.id===n.id;
+  const isHov  = TR.hovered===n.id;
+  const ent    = n.entity||{type:'unknown'};
+  const st     = isRoot ? ENT_STYLE.root : (ENT_STYLE[ent.type]||ENT_STYLE.unknown);
+  const nx=n.lx-TN_W/2, ny=n.ly-TN_H/2;
+
+  // Outer glow
+  if (isSel||isRoot||isHov) {
+    c.save();
+    c.shadowColor=isSel?'rgba(0,170,255,.5)':isRoot?'rgba(255,32,112,.4)':'rgba(37,77,110,.4)';
+    c.shadowBlur=isSel?18:12;
+    rrect(c,nx-2,ny-2,TN_W+4,TN_H+4,TN_R+2); c.fillStyle='rgba(0,0,0,0)'; c.fill();
+    c.restore();
+  }
+
+  // Body fill
+  c.fillStyle = isSel ? '#172d40' : isHov ? '#0f1e2b' : st.fill;
+  rrect(c,nx,ny,TN_W,TN_H,TN_R); c.fill();
+
+  // Border
+  c.strokeStyle = isSel ? '#00aaff' : st.borderColor;
+  c.lineWidth = isSel ? 2.5 : isRoot ? 2 : 1.5;
+  rrect(c,nx,ny,TN_W,TN_H,TN_R); c.stroke();
+
+  // FIX #1: Left accent strip — manually draw rounded-left, square-right path
+  // (previously passed object literal to rrect() which only accepts a scalar r)
+  c.fillStyle = st.color;
+  c.beginPath();
+  c.moveTo(nx + TN_R, ny);
+  c.lineTo(nx + 3.5,  ny);
+  c.lineTo(nx + 3.5,  ny + TN_H);
+  c.lineTo(nx + TN_R, ny + TN_H);
+  c.quadraticCurveTo(nx, ny + TN_H, nx, ny + TN_H - TN_R);
+  c.lineTo(nx, ny + TN_R);
+  c.quadraticCurveTo(nx, ny, nx + TN_R, ny);
+  c.closePath();
+  c.fill();
+
+  // "TARGET" label
+  if (isRoot) {
+    c.fillStyle='rgba(255,32,112,.7)'; c.font='bold 7px Orbitron,sans-serif';
+    c.textAlign='right'; c.textBaseline='top';
+    c.fillText('▶ TARGET',nx+TN_W-5,ny+5);
+  }
+
+  // Entity icon + name
+  const nmTrunc=(ent.name||'Unknown').length>16?(ent.name||'Unknown').slice(0,15)+'…':(ent.name||'Unknown');
+  c.fillStyle=st.color; c.font='bold 10px JetBrains Mono,monospace';
+  c.textAlign='left'; c.textBaseline='top';
+  c.fillText(`${ent.icon||'?'} ${nmTrunc}`,nx+9,ny+7);
+
+  // Address
+  c.fillStyle='rgba(197,218,232,.5)'; c.font='9px JetBrains Mono,monospace';
+  c.fillText(shortAddr(n.address),nx+9,ny+22);
+
+  // Balance | tx count
+  if (n.info?.balance!=null) { c.fillStyle='#00aaff'; c.font='8px JetBrains Mono,monospace'; c.fillText(fmtPls(n.info.balance,true),nx+9,ny+36); }
+  if (n.info?.txCount) { c.fillStyle='rgba(110,144,168,.6)'; c.font='8px JetBrains Mono,monospace'; c.textAlign='right'; c.fillText(n.info.txCount+' txns',nx+TN_W-6,ny+36); }
+
+  // High-risk "!" badge
+  if ((ent.risk||0)>=5) {
+    c.fillStyle='rgba(255,48,85,.25)'; rrect(c,nx+TN_W-19,ny+5,14,13,2); c.fill();
+    c.strokeStyle='rgba(255,48,85,.6)'; c.lineWidth=1; rrect(c,nx+TN_W-19,ny+5,14,13,2); c.stroke();
+    c.fillStyle='#ff3055'; c.font='bold 10px JetBrains Mono,monospace';
+    c.textAlign='center'; c.textBaseline='middle';
+    c.fillText('!',nx+TN_W-12,ny+11.5);
+  }
+  c.textBaseline='alphabetic'; c.textAlign='left';
+}
+
+// ── Start / cancel trace ──
+async function startTrace() {
+  const addr = document.getElementById('trace-addr').value.trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) { toast('sell','⚠️ Invalid address','Enter a valid 0x… address',''); return; }
+  const depth = parseInt(document.getElementById('trace-depth').value)||5;
+
+  TR.running=true; TR.cancelled=false; TR.graph=null; TR.selectedNode=null; TR.risk=null;
+  document.getElementById('trace-alert-box').innerHTML='';
+  document.getElementById('tpanel-body').innerHTML='<div style="color:var(--text3);font-size:10px;text-align:center;padding:20px">Tracing…</div>';
+  document.getElementById('tpanel-actions').innerHTML='';
+  document.getElementById('tc-empty').style.display='none';
+  document.getElementById('trace-btn').disabled=true;
+  document.getElementById('trace-stop').style.display='';
+  document.getElementById('trace-export-btn').style.display='none';
+  document.getElementById('trace-png-btn').style.display='none';
+  document.getElementById('trace-save-btn').style.display='none';
+  document.getElementById('trace-compare-btn').style.display='none';
+  document.getElementById('trace-foot').style.display='flex';
+
+  if (!TR.canvas) traceInitCanvas();
+
+  try {
+    const graph = await runTrace(addr, depth);
+    TR.graph = graph;
+    TR.running = false;
+    layoutTrace(graph);
+    TR.risk = calcRisk(graph);
+
+    centerTraceGraph();
+    renderTrace();
+    buildTraceAlerts(graph, TR.risk);
+
+    const root = graph.nodes.find(n=>n.id===graph.rootId);
+    if (root) selectTraceNode(root.id);
+
+    document.getElementById('trace-export-btn').style.display='';
+    document.getElementById('trace-png-btn').style.display='';
+    document.getElementById('trace-save-btn').style.display='';
+    if (SAVED_TRACES.length>0) document.getElementById('trace-compare-btn').style.display='';
+
+    setTP(TR.cancelled?'Cancelled.':'Trace complete.', 100, `${graph.nodes.length} nodes, ${graph.edges.length} edges`);
+  } catch(e) {
+    console.error('Trace error:',e);
+    setTP('Error: '+e.message, 0, '');
+  } finally {
+    TR.running=false;
+    document.getElementById('trace-btn').disabled=false;
+    document.getElementById('trace-stop').style.display='none';
+  }
+}
+
+function cancelTrace() { TR.cancelled=true; TR.running=false; }
+
+function centerTraceGraph() {
+  if (!TR.graph||!TR.canvas) return;
+  const xs=TR.graph.nodes.map(n=>n.lx).filter(v=>v!=null);
+  const ys=TR.graph.nodes.map(n=>n.ly).filter(v=>v!=null);
+  if (!xs.length) return;
+  const minX=Math.min(...xs)-TN_W, maxX=Math.max(...xs)+TN_W;
+  const minY=Math.min(...ys)-TN_H, maxY=Math.max(...ys)+TN_H;
+  const cw=TR.canvas.width, ch=TR.canvas.height;
+  const scale=Math.min(0.95, Math.min((cw-40)/(maxX-minX||1),(ch-60)/(maxY-minY||1)));
+  TR.camera.scale=scale;
+  TR.camera.x=cw/2-(minX+maxX)/2*scale;
+  TR.camera.y=ch/2-(minY+maxY)/2*scale+30;
+}
+
+function resetTraceCamera() { if(!TR.graph) return; centerTraceGraph(); renderTrace(); }
+
+function buildTraceAlerts(graph, risk) {
+  const box = document.getElementById('trace-alert-box');
+  const alerts = [];
+
+  if (risk.shared.length) {
+    risk.shared.forEach(s=>{
+      alerts.push(`<div class="tal shared" onclick="selectTraceNodeByAddr('${s.address}')">⚠️ SHARED FUNDER: <b>${shortAddr(s.address)}</b> also appears in saved trace <b>"${esc(s.label)}"</b> — possible linked operator</div>`);
+    });
+  }
+  if (risk.score>=70) {
+    alerts.push(`<div class="tal risk-high">🚨 HIGH RISK SCORE: ${risk.score}/100 — ${risk.factors[0]?.txt||''}</div>`);
+  } else if (risk.score>=35) {
+    alerts.push(`<div class="tal" style="border-color:var(--orange);background:rgba(255,136,0,.07);color:var(--orange)">⚠️ MODERATE RISK: ${risk.score}/100 — ${risk.factors.map(f=>f.txt).slice(0,2).join(' · ')}</div>`);
+  }
+  const deployers = graph.nodes.filter(n=>n.entity?.type==='deployer'||n.entity?.type==='dev');
+  if (deployers.length) {
+    const total=deployers.reduce((s,n)=>s+(n.info?.deployed||0),0);
+    alerts.push(`<div class="tal info-blue">📜 ${total} contract(s) deployed by addresses in this chain — check for rug patterns</div>`);
+  }
+  const myWallets = graph.nodes.filter(n=>n.entity?.type==='tracked' && n.id!==graph.rootId);
+  if (myWallets.length) {
+    alerts.push(`<div class="tal" style="border-color:var(--green);background:rgba(0,255,136,.06);color:var(--green)">👁 This wallet is connected to your tracked wallet: <b>${myWallets.map(w=>esc(w.entity.name)).join(', ')}</b></div>`);
+  }
+
+  box.innerHTML = alerts.join('');
+}
+
+function selectTraceNode(nodeId) {
+  if (!TR.graph) return;
+  const node = TR.graph.nodes.find(n=>n.id===nodeId);
+  if (!node) return;
+  TR.selectedNode = node;
+  renderTrace();
+
+  const ent      = node.entity||{};
+  const isRoot   = node.id===TR.graph.rootId;
+  const usd      = plsToUsd(node.info?.balance);
+  const riskScore= TR.risk?.score||0;
+  const riskClass= riskScore>=70?'risk-hi':riskScore>=35?'risk-md':'risk-lo';
+
+  const fundedBy = TR.graph.edges.filter(e=>e.fundedId===nodeId&&!e.ref)
+    .map(e=>TR.graph.nodes.find(n=>n.id===e.funderId)).filter(Boolean);
+  const funded   = TR.graph.edges.filter(e=>e.funderId===nodeId&&!e.ref)
+    .map(e=>TR.graph.nodes.find(n=>n.id===e.fundedId)).filter(Boolean);
+
+  const actEl = document.getElementById('tpanel-actions');
+  actEl.innerHTML = '';
+  const mkBtn = (txt, cls, fn) => {
+    const b = document.createElement('button');
+    b.className = 'btn' + (cls ? ' '+cls : '');
+    b.style.cssText = 'padding:2px 7px;font-size:9px';
+    b.textContent = txt;
+    b.addEventListener('click', fn);
+    actEl.appendChild(b);
+  };
+  mkBtn('⎘ Copy',    '',      e => { e.stopPropagation(); navigator.clipboard.writeText(node.address); toast('transfer','⎘ Copied',shortAddr(node.address),''); });
+  mkBtn('↗ Explorer','',      () => window.open(explorerBase()+'/address/'+node.address, '_blank'));
+  mkBtn('🔍 Re-trace','',     () => { document.getElementById('trace-addr').value=node.address; startTrace(); });
+  if (!S.wallets.find(w=>w.address.toLowerCase()===node.address.toLowerCase()))
+    mkBtn('+ Track', 'green', () => addTracedWallet(node.address));
+
+  const chainRow = n2 => `
+    <div class="chain-step" onclick="selectTraceNode(${n2.id})">
+      <div class="cstep-depth" style="color:${(ENT_STYLE[n2.entity?.type]||ENT_STYLE.unknown).color}">${n2.depth}</div>
+      <div class="cstep-icon">${n2.entity?.icon||'?'}</div>
+      <div class="cstep-body">
+        <div class="cstep-name">${esc(n2.entity?.name||'Unknown')}</div>
+        <div class="cstep-addr">${shortAddr(n2.address)}</div>
+      </div>
+    </div>`;
+
+  const riskSection = (TR.risk && isRoot) ? `
+    <div class="sub-title" style="margin-top:8px">Risk Assessment</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
+      <span style="font-size:10px;color:var(--text2)">Risk Score</span>
+      <span style="font-family:var(--font-hud);font-size:15px;color:${
+        riskScore>=70?'var(--red)':riskScore>=35?'var(--orange)':'var(--green)'
+      }">${riskScore}<span style="font-size:9px;color:var(--text3)">/100</span></span>
+    </div>
+    <div class="risk-bar"><div class="risk-bar-f ${riskClass}" style="width:${riskScore}%"></div></div>
+    ${TR.risk.factors.length
+      ? TR.risk.factors.map(f=>`<div class="risk-factor"><div class="rfd" style="background:${f.c}"></div><div>${f.txt}</div></div>`).join('')
+      : '<div style="font-size:10px;color:var(--green)">No significant risk factors detected</div>'
+    }
+    <button class="btn" style="width:100%;justify-content:center;font-size:9px;margin-top:8px" onclick="copyChainSummary()">⎘ Copy Chain Summary</button>
+    ` : '';
+
+  document.getElementById('tpanel-body').innerHTML = `
+    <div class="ent-tag et-${isRoot?'root':ent.type}" style="margin-bottom:6px">${ent.icon||'?'} ${esc(ent.name||'Unknown')}${isRoot?' <span style="opacity:.6;font-size:8px">— TARGET</span>':''}
+    </div>
+    <div style="font-size:9px;color:var(--text3);word-break:break-all;line-height:1.6;margin-bottom:5px">${node.address}</div>
+    <div class="wd-bal">
+      <div class="big" style="font-size:16px">${node.info?.balance!=null?fmtPls(node.info.balance):'—'}</div>
+      ${usd?`<div class="usd">${fmtUsd(usd)}</div>`:''}
+      <div class="sub">PLS · ${node.info?.txCount||'?'} txns</div>
+    </div>
+    ${node.info?.deployed?`<div style="padding:4px 0;font-size:10px;color:var(--orange)">📜 ${node.info.deployed} contract(s) deployed</div>`:''}
+    ${node.info?.firstTs?`<div style="font-size:9px;color:var(--text3);margin-bottom:5px">First seen: ${new Date(parseInt(node.info.firstTs)*1000).toLocaleDateString()}</div>`:''}
+    ${node.depth>0?`<div class="sub-title">Chain Position</div><div class="info-row"><span class="ik">Hops from target</span><span class="iv">${node.depth}</span></div>`:''}
+    ${node.fundingTx?`
+      <div class="info-row"><span class="ik">Funded with</span>
+        <span class="iv" style="color:var(--blue)">${node.fundingTx.tokenSym?fmtTok(node.fundingTx.amount,18,node.fundingTx.tokenSym):fmtPls(node.fundingTx.amount)}</span></div>
+      <div class="info-row"><span class="ik">Date</span>
+        <span class="iv">${new Date(parseInt(node.fundingTx.ts||0)*1000).toLocaleDateString()}</span></div>`:''}
+    ${fundedBy.length?`<div class="sub-title">Funded By (${fundedBy.length})</div>${fundedBy.map(chainRow).join('')}` :''}
+    ${funded.length?`<div class="sub-title">Funded These (${funded.length})</div>${funded.map(chainRow).join('')}` :''}
+    ${riskSection}`;
+}
+
+function selectTraceNodeByAddr(addr) {
+  if (!TR.graph) return;
+  const node = TR.graph.nodes.find(n=>n.address.toLowerCase()===addr.toLowerCase());
+  if (node) selectTraceNode(node.id);
+}
+
+function addTracedWallet(address) {
+  if (S.wallets.find(w=>w.address.toLowerCase()===address.toLowerCase())) { toast('sell','⚠️ Already tracked',shortAddr(address),''); return; }
+  const w={id:Date.now(),address,name:`Traced ${shortAddr(address)}`,tag:'Watch',whaleThreshold:0,balance:null,lastBlock:0,txCount:0,hasActivity:false,activityTimer:null,consecutiveErrors:0,added:Date.now()};
+  S.wallets.push(w);
+  mark({wallets:true,stats:true,dash:true}); scheduleSave();
+  pollWallet(w).then(()=>{ computeCrossLinks(); syncMindMap(); mark({feed:true,wallets:true,stats:true,dash:true}); });
+  toast('transfer',`✅ Now tracking`,shortAddr(address),'');
+}
+
+function saveTrace() {
+  if (!TR.graph) return;
+  const root=TR.graph.nodes.find(n=>n.id===TR.graph.rootId);
+  if (!root) return;
+  const label=root.entity?.type==='tracked'?root.entity.name:shortAddr(root.address);
+  const idx=SAVED_TRACES.findIndex(t=>t.address.toLowerCase()===root.address.toLowerCase());
+  if (idx>=0) SAVED_TRACES[idx]={address:root.address,label,graph:TR.graph,ts:Date.now()};
+  else { SAVED_TRACES.push({address:root.address,label,graph:TR.graph,ts:Date.now()}); if(SAVED_TRACES.length>TRACE_MAX_SAVED) SAVED_TRACES.shift(); }
+  toast('transfer',`💾 Trace saved`,`"${label}" — compare future traces against this`,'');
+  updateTraceHistory();
+  document.getElementById('trace-compare-btn').style.display='';
+  document.getElementById('trace-save-btn').textContent='💾 Saved ✓';
+}
+
+function compareTraces() {
+  if (!TR.graph||!SAVED_TRACES.length) return;
+  const shared=detectSharedFunders(TR.graph);
+  if (!shared.length) { toast('transfer','🔗 No overlap','No shared funders found with saved traces',''); return; }
+  buildTraceAlerts(TR.graph, {...(TR.risk||{score:0,factors:[]}), shared});
+  toast('sell',`⚠️ ${shared.length} shared funder(s)`,shared.map(s=>`${shortAddr(s.address)} = ${s.label}`).join(', '),'');
+}
+
+function exportTraceReport() {
+  if (!TR.graph) return;
+  const root=TR.graph.nodes.find(n=>n.id===TR.graph.rootId);
+  const risk=TR.risk||{score:0,factors:[],shared:[]};
+  const lines=[
+    `PULSETRACK WALLET INVESTIGATION REPORT`,
+    `Generated: ${new Date().toISOString()}`,
+    `${'='.repeat(60)}`,
+    ``,
+    `TARGET ADDRESS: ${root?.address||'?'}`,
+    `Entity: ${root?.entity?.name||'Unknown'} (${root?.entity?.type||'unknown'})`,
+    `Balance: ${root?.info?.balance!=null?fmtPls(root.info.balance):'N/A'}`,
+    `Transactions: ${root?.info?.txCount||'N/A'}`,
+    `Contracts Deployed: ${root?.info?.deployed||0}`,
+    ``,
+    `RISK SCORE: ${risk.score}/100`,
+    risk.factors.map(f=>`  [+${f.r}] ${f.txt}`).join('\n'),
+    ``,
+    `${'='.repeat(60)}`,
+    `FUNDING CHAIN (${TR.graph.nodes.length} nodes, max depth ${Math.max(...TR.graph.nodes.map(n=>n.depth),0)})`,
+    `${'='.repeat(60)}`,
+    ``,
+    ...TR.graph.nodes.map(n=>{
+      const ent=n.entity||{};
+      const indent='  '.repeat(n.depth);
+      const fundingInfo=n.fundingTx?` [funded ${n.fundingTx.tokenSym?fmtTok(n.fundingTx.amount,18,n.fundingTx.tokenSym):fmtPls(n.fundingTx.amount)} on ${new Date(parseInt(n.fundingTx.ts||0)*1000).toLocaleDateString()}]`:'';
+      return `${n.id===TR.graph.rootId?'▶ ':''}Depth ${n.depth}: ${n.address}\n${indent}  Entity: ${ent.icon||'?'} ${ent.name||'Unknown'} (type: ${ent.type||'unknown'}, risk: ${ent.risk||0}/10)\n${indent}  Balance: ${n.info?.balance!=null?fmtPls(n.info.balance):'N/A'} · TXs: ${n.info?.txCount||'?'} · Deployed: ${n.info?.deployed||0} contracts${fundingInfo}`;
+    }),
+    ``,
+    `${'='.repeat(60)}`,
+    `EDGES (funding relationships)`,
+    `${'='.repeat(60)}`,
+    ...TR.graph.edges.filter(e=>!e.ref).map(e=>{
+      const from=TR.graph.nodes.find(n=>n.id===e.funderId);
+      const to=TR.graph.nodes.find(n=>n.id===e.fundedId);
+      return `${shortAddr(from?.address||'?')} → funded → ${shortAddr(to?.address||'?')}`;
+    }),
+    ``,
+    `${'='.repeat(60)}`,
+    `Note: This report is based on on-chain data from PulseChain.`,
+    `Always verify findings independently. CEX/bridge detection uses`,
+    `heuristics and may not be 100% accurate.`,
+  ];
+  const txt=lines.join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));
+  a.download=`investigation_${shortAddr(root?.address||'unknown')}_${Date.now()}.txt`;
+  a.click();
+  toast('transfer','⬇ Report exported',`${TR.graph.nodes.length} nodes, risk score ${risk.score}/100`,'');
+}
+
+function exportMapPNG() {
+  const cv = document.getElementById('mindmap');
+  if (!cv) return;
+  const a = document.createElement('a');
+  a.download = 'pulsetrack_mindmap_' + Date.now() + '.png';
+  a.href = cv.toDataURL('image/png');
+  a.click();
+  toast('transfer','🖼 Mind map exported','PNG saved','');
+}
+
+function exportTracePNG() {
+  const cv = document.getElementById('trace-canvas');
+  if (!cv||!TR.graph) return;
+  const a = document.createElement('a');
+  a.download = 'pulsetrack_trace_' + Date.now() + '.png';
+  a.href = cv.toDataURL('image/png');
+  a.click();
+  toast('transfer','🖼 Trace exported','PNG saved','');
+}
+
+function updateTraceHistory() {
+  const dl = document.getElementById('trace-history-list');
+  if (!dl) return;
+  dl.innerHTML = SAVED_TRACES.map(t =>
+    `<option value="${t.address}" label="${t.label} — ${new Date(t.ts).toLocaleDateString()}">`
+  ).join('');
+}
+
+function copyChainSummary() {
+  if (!TR.graph) return;
+  const maxD = Math.max(...TR.graph.nodes.map(n=>n.depth), 0);
+  const lines = ['WALLET CHAIN SUMMARY', '='.repeat(40)];
+  // Sort origins first (highest depth), target last (depth 0)
+  const ordered = [...TR.graph.nodes].sort((a,b)=>b.depth-a.depth);
+  ordered.forEach(n=>{
+    const prefix = n.id===TR.graph.rootId ? '▶ TARGET: ' : '→ '.repeat(maxD - n.depth + 1);
+    lines.push(prefix + n.address + ' [' + ((n.entity&&n.entity.name)||'Unknown') + ']');
+  });
+  if (TR.risk) lines.push('', `Risk Score: ${TR.risk.score}/100`, ...TR.risk.factors.map(f=>'  • '+f.txt));
+  navigator.clipboard.writeText(lines.join('\n')).then(()=>toast('transfer','⎘ Chain copied','Paste into notes or report',''));
+}
+
+function init() {
+  doLoad();
+  updateApiStatus();
+  document.getElementById('sound-btn').textContent=S.settings.soundEnabled?'🔊':'🔇';
+  document.getElementById('v-dash').style.display='flex';
+  document.getElementById('v-feed').style.display='none';
+  document.getElementById('v-summary').style.display='none';
+  document.getElementById('v-alerts').style.display='none';
+  document.getElementById('v-trace').style.display='none';
+  mindMap.init(document.getElementById('mindmap'), w=>{ selectWallet(w); });
+  mindMap.start();
+  syncMindMap();
+  renderWallets();
+  renderDashStats();
+  renderDashPanel(null);
+  updateAlertBadge();
+  S.timeTimer=setInterval(refreshTimestamps,TIME_REFRESH);
+  fetchPrice(); setInterval(fetchPrice,PRICE_CACHE_TTL);
+  if (S.wallets.length) startPolling();
+  if (!S.settings.apiKey) toast('contract','⚠️ No API Key','Click ⚙ Settings to add your PulseChain Scan key','');
+}
+
+// ═══════════════════════════════════════════════════════
+//  LAUNCHPAD WATCH (Liberty Launchpad public API)
+// ═══════════════════════════════════════════════════════
+const LIBERTY_WALLETS = {
+  '0x775160b6462c3e2e83cfffaa75f4c701a9b9cea9':'@LIBERTYDEX',
+  '0xe72f93993f71a4b84246f7cf45be2b3473358461':'pulsican',
+  '0x517d80ea56cc48d8b2152473fedff6211f553727':'lbrty',
+  '0xe26fc917304227e9857b80967edf7edb6baaf110':'pulsechaincash',
+  '0xbec3cd55a95fb2cf0a7b7787fdd56c3f000c72fb':'WINTER/LBS deployer',
+  '0xb40cd93c0e82b3d02d4c0c47adba6089e47dcc79':'LEND deployer',
+  '0xd7ca25fa3431cf84049715db987e2807781a7118':'LEND deployer',
+  '0x62a0b4899d1765c7fd3065e03f6006a3fa803576':'ZKX deployer',
+  '0x64b88487d5601a03bcf26c944f7a036baa46cc34':'PCOCK/ZKX deployer',
+  // Confirmed operational wallets: official docs and contract deployers (2026-12-20).
+  '0xdb8aa76f4b32ed107d47983261f91178feeafc0c':'Fund Balancer (docs)',
+  '0x42ec2a5fc5a23553a353a4219a42dea765877160':'Gasless Support (docs)',
+  '0x78e7715c1f29c12fbb93779d6d0790f8a46d2cdb':'Donation (docs)',
+  '0x7b4425df3d81576a420ce39b6c096c6cf26ecacc':'Pool V3 deployer',
+  '0x08653b9d44b1f831e3da72d26f90793b11792862':'Lend deployer',
+  '0xdf4cdb4d01df387cce9682e765dca1412e1b6301':'Launchpad factory deployer',
+};
+const LAUNCH_API='https://apis.libertyswap.finance/v2/launchpad/coins';
+const DEX_API='https://api.dexscreener.com/latest/dex/tokens/';
+const LAUNCH_WINDOW_UTC=Date.UTC(2026,11,20,23,55,0); // 18:55 EST
+const PCOCK='0xc10A4Ed9b4042222d69ff0B374eddd47ed90fC1F';
+const PQAI_MAIN='0xc22c9b69ddb761a2d923402a4ce9b88285deb5b1';
+const PQAI_PCOK='0x0581d92ca54363ed56208dd92c5d1254ca4b70e8';
+const LAUNCH_SEEN_KEY='pct_launch_seen';
+let launchCache={items:[],at:0};
+let launchLive=true, launchAutoTimer=null;
+
+function coinBase(i){ return i.baseInfo||i.metadata||{}; }
+function coinLabel(i){ const b=coinBase(i); return ((b.symbol?b.symbol+' ':'')+(b.name||'')).trim()||shortAddr(i.address); }
+function launchTs(i){ const v=i.launchTimestamp; if(!v) return 0; const n=Number(v); if(!isNaN(n)) return n>1e12?n/1000:n; return Date.parse(v)||0; }
+
+function launchFlags(i) {
+  const c=i.creator||{};
+  const ca=(c.address||'').toLowerCase();
+  const b=coinBase(i);
+  const blob=((b.symbol||'')+' '+(b.name||'')+' '+(i.metadata?.name||'')).toLowerCase();
+  const tracked=S.wallets.find(w=>w.address.toLowerCase()===ca);
+  const liberty=!!LIBERTY_WALLETS[ca];
+  const pqai=/pqai|pns/.test(blob);
+  const libertyBrand=/liberty/.test(blob);
+  const cluster=(launchCache.items||[]).filter(x=>((x.creator||{}).address||'').toLowerCase()===ca && /pqai|pns/.test(((coinBase(x).symbol||'')+(coinBase(x).name||'')).toLowerCase())).length;
+  return {tracked:tracked||null, liberty, pqai, libertyBrand, cluster, username:c.username||'', window:launchTs(i)>=LAUNCH_WINDOW_UTC};
+}
+
+async function loadLaunchData(force=false) {
+  if (!force && launchCache.items.length && Date.now()-launchCache.at<20000) { renderLaunchList(); return; }
+  const items=[];
+  for (let page=1; page<=13; page++) {
+    try {
+      const res=await fetch(`${LAUNCH_API}?limit=100&sort=new&page=${page}`,{cache:'no-store'});
+      if (!res.ok) break;
+      const d=await res.json();
+      const batch=d.items||[];
+      batch.forEach(i=>{ if(i&&i.address) items.push(i); });
+      if (batch.length<100) break;
+    } catch(e) { break; }
+  }
+  const seen={}; items.forEach(i=>{ seen[i.address.toLowerCase()]=i; });
+  launchCache={items:Object.values(seen), at:Date.now()};
+  let seenSet=new Set(); try { seenSet=new Set(JSON.parse(localStorage.getItem(LAUNCH_SEEN_KEY)||'[]')); } catch(e) {}
+  const isFirst=!localStorage.getItem(LAUNCH_SEEN_KEY);
+  const now=Date.now();
+  launchCache.items.forEach(i=>{
+    const ts=i.launchTimestamp?Date.parse(i.launchTimestamp):0;
+    i._new=!isFirst && !seenSet.has(i.address.toLowerCase()) && (!ts || now-ts<86400000);
+  });
+  if (!isFirst) {
+    const fresh=launchCache.items.filter(i=>i._new).map(i=>i.address.toLowerCase());
+    seenSet=new Set([...seenSet,...fresh].slice(-2000));
+    localStorage.setItem(LAUNCH_SEEN_KEY,JSON.stringify([...seenSet]));
+  }
+  renderLaunchList();
+}
+
+function quickTrace(addr) {
+  if (!addr) return;
+  showView('trace', document.querySelectorAll('.nav-btn')[5]);
+  const inp=document.getElementById('trace-addr'); if(inp) inp.value=addr;
+  const btn=document.getElementById('trace-btn'); if(btn) btn.click();
+}
+
+function filterLaunchByCreator(addr) {
+  const el=document.getElementById('launch-filter'); if(!el) return;
+  el.value=addr; renderLaunchList();
+}
+
+async function loadLaunchLive() {
+  try {
+    const fresh=[];
+    for (let page=1; page<=2; page++) {
+      const res=await fetch(`${LAUNCH_API}?limit=100&sort=new&page=${page}`,{cache:'no-store'});
+      if (!res.ok) break;
+      const d=await res.json();
+      const batch=d.items||[];
+      batch.forEach(i=>{ if(i&&i.address) fresh.push(i); });
+      if (batch.length<100) break;
+    }
+    if (!fresh.length) return;
+    const old={}; (launchCache.items||[]).forEach(i=>{ old[i.address.toLowerCase()]=i; });
+    fresh.forEach(i=>{ old[i.address.toLowerCase()]=i; });
+    const freshSet=new Set(fresh.map(i=>i.address.toLowerCase()));
+    launchCache.items=[...fresh, ...Object.values(old).filter(i=>!freshSet.has(i.address.toLowerCase()))];
+    launchCache.at=Date.now();
+    let seenSet=new Set(); try { seenSet=new Set(JSON.parse(localStorage.getItem(LAUNCH_SEEN_KEY)||'[]')); } catch(e){}
+    const isFirst=!localStorage.getItem(LAUNCH_SEEN_KEY);
+    const now=Date.now();
+    launchCache.items.forEach(i=>{
+      const ts=i.launchTimestamp?Date.parse(i.launchTimestamp):0;
+      i._new=!isFirst && !seenSet.has(i.address.toLowerCase()) && (!ts || now-ts<86400000);
+    });
+    if (!isFirst) {
+      const freshNew=launchCache.items.filter(i=>i._new).map(i=>i.address.toLowerCase());
+      seenSet=new Set([...seenSet,...freshNew].slice(-2000));
+      localStorage.setItem(LAUNCH_SEEN_KEY,JSON.stringify([...seenSet]));
+    }
+    renderLaunchList();
+  } catch(e) { /* live refresh is best-effort */ }
+}
+
+function toggleLaunchLive() {
+  launchLive=!launchLive;
+  const b=document.getElementById('launch-live-btn');
+  if (b) b.textContent=launchLive?'⏸ Pause live':'▶ Live';
+  if (launchLive) loadLaunchLive();
+}
+
+async function renderLaunchStatus() {
+  const el=document.getElementById('launch-status'); if(!el) return;
+  try {
+    const res=await fetch('tools/live_status.json',{cache:'no-store'});
+    if(!res.ok) throw new Error('status');
+    const s=await res.json();
+    const cands=s.candidates||[];
+    el.innerHTML=`<div style="padding:6px 2px;font-size:10px;color:var(--text2)"><b>Monitor</b> — ${s.alert?'<span style="color:var(--orange)">LAUNCH WINDOW CANDIDATE</span>':'no launch-window candidates yet'}<br>`+
+      `<span style="color:var(--text3)">last poll ${s.ts||'—'} · block ${s.latest_block??'—'} · ${s.seen_coins??0} coins / ${s.seen_pairs??0} pairs watched · ${s.new_coins??0} new coins, ${s.new_pairs??0} new pairs, ${s.wallet_events??0} wallet events this poll</span>`+
+      (cands.length?`<br><span style="color:var(--orange)">${cands.map(c=>c.kind==='coin'?`coin ${c.symbol||c.address} by ${c.creator}`:`pair ${c.base_symbol}/${c.quote_symbol} ${c.pair}`).join('<br>')}</span>`:'');
+  } catch(e) { el.innerHTML='<span style="color:var(--text3)">Monitor status unavailable — serve the app over http://192.168.12.251:8099/</span>'; }
+}
+
+async function renderLaunchPairs() {
+  const el=document.getElementById('launch-pairs'); if(!el) return;
+  const addrs=[PCOCK.toLowerCase(),PQAI_MAIN.toLowerCase(),PQAI_PCOK.toLowerCase()];
+  const PAIR_SEEN_KEY='pct_launch_pairs_seen';
+  let seenPairs=new Set(); let firstPairs=!localStorage.getItem(PAIR_SEEN_KEY);
+  try { seenPairs=new Set(JSON.parse(localStorage.getItem(PAIR_SEEN_KEY)||'[]')); } catch(e){}
+  try {
+    const res=await fetch(DEX_API+addrs.join(',')); const d=await res.json();
+    const pairs=d.pairs||[];
+    el.innerHTML=`<div style="padding:8px 2px 4px;font-size:10px;color:var(--text2)"><b>PCOCK / PQAI pairs</b> <span style="color:var(--text3)">(${pairs.length})</span></div>`+
+      pairs.map(p=>{
+        const created=p.pairCreatedAt?new Date(p.pairCreatedAt):null;
+        const win=created&&created.getTime()>=LAUNCH_WINDOW_UTC;
+        const pa=(p.pairAddress||'').toLowerCase();
+        const isNew=!firstPairs && !seenPairs.has(pa);
+        return `<div class="launch-row" style="grid-template-columns:1fr auto">
+          <div><div class="launch-symbol">${esc(p.baseToken?.symbol||'?')}/${esc(p.quoteToken?.symbol||'?')} ${win?'<span class="flag flag-new">LAUNCH</span>':'<span class="flag">PRE-LAUNCH</span>'} ${isNew?'<span class="flag flag-new">NEW PAIR</span>':''}</div>
+          <div class="launch-meta">${esc(p.dexId)} · ${shortAddr(p.pairAddress)}<br>Vol24 ${fmtUsd(p.volume?.h24)} · Liq ${fmtUsd(p.liquidity?.usd)}</div></div>
+          <a class="btn" href="https://dexscreener.com/pulsechain/${p.pairAddress}" target="_blank">Open</a>
+        </div>`;
+      }).join('') || '<div style="padding:8px;color:var(--text3)">No pairs found</div>';
+    if (!firstPairs) {
+      pairs.forEach(p=>{const pa=(p.pairAddress||'').toLowerCase(); if(pa) seenPairs.add(pa);});
+      localStorage.setItem(PAIR_SEEN_KEY, JSON.stringify([...seenPairs].slice(-2000)));
+    } else if (pairs.length) {
+      localStorage.setItem(PAIR_SEEN_KEY, JSON.stringify(pairs.map(p=>(p.pairAddress||'').toLowerCase()).filter(Boolean)));
+    }
+  } catch(e) { el.innerHTML='<div style="padding:8px;color:var(--text3)">Pair feed unavailable</div>'; }
+}
+
+function renderLaunchList() {
+  const sum=document.getElementById('launch-summary');
+  if (!sum) return;
+  const q=(document.getElementById('launch-filter')?.value||'').toLowerCase().trim();
+  const items=launchCache.items||[];
+  const decorated=items.map(i=>({i,f:launchFlags(i)}));
+  const n=p=>decorated.filter(x=>p(x.f)).length;
+  sum.innerHTML=`<b>${items.length}</b> coins · <b style="color:var(--purple)">${n(f=>f.pqai)}</b> PQAI/PNS · <b style="color:var(--yellow)">${n(f=>f.libertyBrand)}</b> Liberty-branded · <b style="color:var(--green)">${n(f=>f.tracked)}</b> by tracked wallets · <b style="color:var(--orange)">${n(f=>f.liberty)}</b> by known Liberty wallets · <b style="color:var(--pulse)">${n(f=>f.window)}</b> in launch window<br>`+
+    `<span style="color:var(--text3)">New since last refresh: ${decorated.filter(x=>x.i._new).length}. Pre-launch PQAI coins are decoys/rugs; only >= 18:55 ET counts as a launch-window candidate. Flags are labels, not proof of ownership.</span>`;
+
+  const byc={};
+  decorated.forEach(({i,f})=>{
+    const c=(i.creator||{}).address||'';
+    if (!c) return;
+    if (!byc[c]) byc[c]={c,coins:0,pqai:0,liberty:0,tracked:0,username:(i.creator||{}).username||''};
+    const o=byc[c]; o.coins++; if(f.pqai)o.pqai++; if(f.liberty)o.liberty++; if(f.tracked)o.tracked++;
+  });
+  const creators=Object.values(byc).sort((a,b)=> (b.tracked?1:0)-(a.tracked?1:0) || b.pqai-a.pqai || b.coins-a.coins);
+  const crel=document.getElementById('launch-creators');
+  crel.innerHTML = creators.slice(0,60).map(o=>`<div class="launch-creator" onclick="filterLaunchByCreator('${o.c}')">
+      <span class="launch-addr">${shortAddr(o.c)}</span>
+      <span class="launch-uname">${o.username?esc(o.username):'—'}</span>
+      <span class="launch-count">${o.coins} coins · ${o.pqai} PQAI</span>
+      ${o.tracked?'<span class="flag flag-tracked">TRACKED</span>':''}
+      ${o.liberty?'<span class="flag flag-liberty">LIBERTY</span>':''}
+    </div>`).join('') || '<div style="padding:8px;color:var(--text3)">No creator data</div>';
+
+  const rows=decorated.filter(({i,f})=>{
+    if (document.getElementById('launch-window-only')?.checked && !f.window) return false;
+    if (!q) return true;
+    const b=coinBase(i);
+    return (b.symbol||'').toLowerCase().includes(q) ||
+           (b.name||'').toLowerCase().includes(q) ||
+           ((i.creator?.username||'').toLowerCase().includes(q)) ||
+           (i.creator?.address||'').toLowerCase().includes(q) ||
+           i.address.toLowerCase().includes(q);
+  });
+  rows.sort((a,b)=> (b.f.window?1:0)-(a.f.window?1:0) || (b.f.tracked?1:0)-(a.f.tracked?1:0) || (b.f.liberty?1:0)-(a.f.liberty?1:0) || (b.i._new?1:0)-(a.i._new?1:0) || (Date.parse(b.i.launchTimestamp||0)-Date.parse(a.i.launchTimestamp||0)));
+
+  const list=document.getElementById('launch-list');
+  list.innerHTML=rows.slice(0,300).map(({i,f})=>{
+    const b=coinBase(i);
+    const vol=fmtUsd(i.volume?.['24h']?.usd ?? i.volume?.total?.usd);
+    const mc=fmtUsd(i.pricing?.marketCap?.usd);
+    return `<div class="launch-row">
+      <div>
+        <div class="launch-symbol">${esc(b.symbol||'?')} ${i._new?'<span class="flag flag-new">NEW</span>':''}</div>
+        <div class="launch-name">${esc(b.name||'')}</div>
+        <div class="launch-meta">creator ${shortAddr((i.creator||{}).address||'')} ${(i.creator?.username)?'· '+esc(i.creator.username):''} ${(i.creator?.address)?`<a href="#" onclick="quickTrace('${i.creator.address.toLowerCase()}');return false">trace</a>`:''}<br>pad ${shortAddr(i.launchpadAddress||'')} · ${i.isLaunched?'launched':(i.status?esc(i.status):'bonding')} ${i.launchTimestamp?new Date(i.launchTimestamp).toLocaleString():''}</div>
+      </div>
+      <div class="launch-flags">
+        ${f.tracked?'<span class="flag flag-tracked">TRACKED</span>':''}
+        ${f.liberty?'<span class="flag flag-liberty">LIBERTY</span>':''}
+        ${f.libertyBrand?'<span class="flag flag-warn">LIBERTY BRAND</span>':''}
+        ${f.pqai?'<span class="flag flag-pqai">PQAI/PNS</span>':''}
+        ${(f.window&&(f.pqai||f.libertyBrand))?'<span class="flag flag-new">LAUNCH WINDOW</span>':''}
+        ${(!f.window&&(f.pqai||f.libertyBrand))?'<span class="flag">PRE-LAUNCH DECOY</span>':''}
+        ${f.cluster>=3?`<span class="flag flag-warn">${f.cluster}x PQAI</span>`:''}
+      </div>
+      <div class="launch-vol">Vol24 ${vol}<br>MC ${mc}</div>
+      <a class="btn" href="https://launch.libertyswap.finance/token/?address=${i.address}" target="_blank">Open</a>
+    </div>`;
+  }).join('') || '<div style="padding:12px;color:var(--text3)">No coins match that filter.</div>';
+  renderLaunchPairs();
+  renderLaunchStatus();
+}
+
+function loadLaunchWatchlist() {
+  let added=0;
+  Object.entries(LIBERTY_WALLETS).forEach(([addr,name])=>{
+    if (S.wallets.find(w=>w.address.toLowerCase()===addr)) return;
+    S.wallets.push({id:Date.now()+added,address:addr,name,tag:'Watch',whaleThreshold:0,balance:null,lastBlock:0,txCount:0,hasActivity:false,activityTimer:null,consecutiveErrors:0,added:Date.now()});
+    added++;
+  });
+  if (!S.polling) startPolling(); else pollAll(true);
+  mark({wallets:true,stats:true,dash:true},true);
+  scheduleSave();
+  toast('transfer','✅ Liberty wallets loaded',`${added} added`,'');
+  renderLaunchList();
+}
+
+init();
+
+if (!S.wallets.length) loadLaunchWatchlist();
+</script>
+</body>
+</html>

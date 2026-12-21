@@ -1,0 +1,14 @@
+{
+ "ts": "2026-12-20T23:59:26+00:00",
+ "last_run": "2026-12-20T23:59:26+00:00",
+ "latest_block": 28359451,
+ "seen_coins": 1231,
+ "seen_pairs": 31,
+ "wallets": 15,
+ "new_coins": 0,
+ "new_pairs": 0,
+ "wallet_events": 1,
+ "candidates": [],
+ "alert": false,
+ "line": "no launch-window candidates yet | 0 new coins, 0 new pairs, 1 wallet events this poll"
+}
